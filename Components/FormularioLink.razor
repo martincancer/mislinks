@@ -2,6 +2,10 @@
 @inject SupabaseService Datos
 
 <form class="alta" @onsubmit="Guardar">
+    @if (Editando is not null)
+    {
+        <h2>Editar link</h2>
+    }
     <label for="url">Dirección</label>
     <input id="url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"
            placeholder="https://" required @bind="_url" @bind:event="oninput" @bind:after="Completar" />
@@ -23,8 +27,12 @@
 
     <div class="acciones">
         <button class="primario" type="submit" disabled="@_ocupado">
-            @(_ocupado ? "Guardando…" : "Guardar link")
+            @(_ocupado ? "Guardando…" : Editando is null ? "Guardar link" : "Guardar cambios")
         </button>
+        @if (Editando is not null)
+        {
+            <button type="button" disabled="@(_ocupado || _buscando)" @onclick="Reemplazar">Completar datos</button>
+        }
         <button type="button" @onclick="AlCancelar">Cancelar</button>
     </div>
 </form>
@@ -32,6 +40,8 @@
 @code {
     [Parameter, EditorRequired] public Func<NuevoLink, Task> AlGuardar { get; set; } = default!;
     [Parameter] public EventCallback AlCancelar { get; set; }
+    /// <summary>El link que se está editando; null para uno nuevo.</summary>
+    [Parameter] public Link? Editando { get; set; }
 
     private string _url = "";
     private string _titulo = "";
@@ -46,6 +56,49 @@
     private string _descripcionAuto = "";
     private string _etiquetasAuto = "";
     private CancellationTokenSource? _espera;
+    private string? _imagen;      // imagen encontrada para la dirección actual
+    private bool _buscando;
+    private bool _revisado;
+
+    protected override void OnInitialized()
+    {
+        if (Editando is null) return;
+        _url = Editando.Url;
+        _titulo = Editando.Titulo;
+        _descripcion = Editando.Descripcion;
+        _etiquetas = string.Join(", ", Editando.Etiquetas);
+        _revisado = true;
+    }
+
+    // Pedido explícito: los datos de la página reemplazan a los actuales.
+    private async Task Reemplazar()
+    {
+        var u = Interpretar(_url);
+        if (u is null) { _error = "Esa dirección no es válida."; return; }
+
+        _espera?.Cancel();
+        var espera = _espera = new CancellationTokenSource();
+        _buscando = true;
+        _estado = "Buscando datos de la página…";
+        try
+        {
+            var datos = await Datos.ObtenerDatosAsync(u.AbsoluteUri);
+            if (espera.IsCancellationRequested) return;
+            if (!string.IsNullOrEmpty(datos?.Titulo)) _titulo = datos.Titulo;
+            if (!string.IsNullOrEmpty(datos?.Descripcion)) _descripcion = datos.Descripcion;
+            if (datos?.Etiquetas is { Length: > 0 }) _etiquetas = string.Join(", ", datos.Etiquetas);
+            _imagen = datos?.Imagen;
+            _estado = string.IsNullOrEmpty(datos?.Titulo)
+                ? "La página no informa datos. Completalos a mano."
+                : "Datos actualizados. Revisalos y guardá los cambios.";
+        }
+        catch (AppException)
+        {
+            if (!espera.IsCancellationRequested)
+                _estado = "No se pudieron traer los datos. Completalos a mano.";
+        }
+        finally { _buscando = false; }
+    }
 
     private static Uri? Interpretar(string texto)
     {
@@ -63,6 +116,8 @@
         _espera?.Cancel();
         var espera = _espera = new CancellationTokenSource();
         _estado = null;
+        _imagen = null;
+        _revisado = Editando is not null && _url.Trim() == Editando.Url;
 
         // Lo completado para la dirección anterior ya no corresponde.
         if (_titulo == _tituloAuto) _titulo = _tituloAuto = "";
@@ -82,6 +137,8 @@
             var datos = await Datos.ObtenerDatosAsync(u.AbsoluteUri);
             if (espera.IsCancellationRequested) return;
 
+            _imagen = datos?.Imagen;
+            _revisado = true;
             Poner(ref _titulo, ref _tituloAuto, datos?.Titulo);
             Poner(ref _descripcion, ref _descripcionAuto, datos?.Descripcion);
             Poner(ref _etiquetas, ref _etiquetasAuto, string.Join(", ", datos?.Etiquetas ?? []));
@@ -128,7 +185,7 @@
         _espera?.Cancel();
         _estado = null;
         _ocupado = true;
-        try { await AlGuardar(new NuevoLink(url, titulo, _descripcion.Trim(), etiquetas)); }
+        try { await AlGuardar(new NuevoLink(url, titulo, _descripcion.Trim(), etiquetas, _imagen, _revisado)); }
         catch (AppException e) { _error = e.Message; }
         finally { _ocupado = false; }
     }

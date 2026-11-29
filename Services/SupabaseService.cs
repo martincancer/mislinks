@@ -9,7 +9,10 @@ using Microsoft.JSInterop;
 namespace MisLinks.Services;
 
 /// <summary>Error con un mensaje que se puede mostrar en pantalla.</summary>
-public class AppException(string mensaje) : Exception(mensaje);
+public class AppException(string mensaje, HttpStatusCode? estado = null) : Exception(mensaje)
+{
+    public HttpStatusCode? Estado { get; } = estado;
+}
 
 /// <summary>La sesión venció o no existe: hay que volver a ingresar.</summary>
 public sealed class SesionVencidaException() : AppException("La sesión venció. Ingresá de nuevo.");
@@ -70,7 +73,7 @@ public sealed class SupabaseService(HttpClient http, IConfiguration config, IJSR
         var todos = new List<Link>();
         while (true)
         {
-            var ruta = $"/rest/v1/links?select=id,url,titulo,descripcion,etiquetas,creado&order=creado.desc,id.desc&limit={Pagina}&offset={todos.Count}";
+            var ruta = $"/rest/v1/links?select=id,url,titulo,descripcion,etiquetas,miniatura,revisado,creado&order=creado.desc,id.desc&limit={Pagina}&offset={todos.Count}";
             using var r = await AutenticadoAsync(() => Pedido(HttpMethod.Get, ruta));
             var parte = await r.Content.ReadFromJsonAsync<List<Link>>() ?? [];
             todos.AddRange(parte);
@@ -86,19 +89,89 @@ public sealed class SupabaseService(HttpClient http, IConfiguration config, IJSR
         catch (JsonException) { throw new AppException("La función devolvió una respuesta inesperada."); }
     }
 
-    public async Task<Link> AgregarAsync(NuevoLink link)
+    public async Task<Link> AgregarAsync(NuevoLink link, string miniatura = "")
     {
         using var r = await AutenticadoAsync(() =>
         {
             var p = Pedido(HttpMethod.Post, "/rest/v1/links", new
             {
-                url = link.Url, titulo = link.Titulo, descripcion = link.Descripcion, etiquetas = link.Etiquetas
+                url = link.Url, titulo = link.Titulo, descripcion = link.Descripcion, etiquetas = link.Etiquetas,
+                miniatura, revisado = link.Revisado
             });
             p.Headers.Add("Prefer", "return=representation");
             return p;
         });
         var filas = await r.Content.ReadFromJsonAsync<List<Link>>();
         return filas is [var nuevo, ..] ? nuevo : throw new AppException("El link no se guardó. Probá de nuevo.");
+    }
+
+    /// <summary>Cambia solo los campos incluidos en <paramref name="cambios"/>.</summary>
+    public async Task<Link> ActualizarAsync(long id, object cambios)
+    {
+        using var r = await AutenticadoAsync(() =>
+        {
+            var p = Pedido(HttpMethod.Patch, $"/rest/v1/links?id=eq.{id}", cambios);
+            p.Headers.Add("Prefer", "return=representation");
+            return p;
+        });
+        var filas = await r.Content.ReadFromJsonAsync<List<Link>>();
+        return filas is [var fila, ..] ? fila : throw new AppException("Ese link ya no existe. Recargá la app.");
+    }
+
+    public string UrlMiniatura(string ruta) => $"{_url}/storage/v1/object/public/miniaturas/{ruta}";
+
+    /// <summary>
+    /// Baja la imagen, la achica y la guarda. Devuelve "" si no se pudo:
+    /// un link sin miniatura es preferible a un link sin guardar.
+    /// </summary>
+    public async Task<string> CrearMiniaturaAsync(string imagen)
+    {
+        try
+        {
+            using var original = await AutenticadoAsync(() =>
+                Pedido(HttpMethod.Post, "/functions/v1/datos-link", new { imagen }));
+            var bytes = await original.Content.ReadAsByteArrayAsync();
+            var tipo = original.Content.Headers.ContentType?.MediaType ?? "image/jpeg";
+            var chica = await js.InvokeAsync<byte[]>("mislinks.reducir", bytes, tipo);
+
+            // La carpeta es el id del usuario, que viene dentro del token.
+            var ruta = $"{IdUsuario()}/{Guid.NewGuid():N}.jpg";
+            using var _ = await AutenticadoAsync(() =>
+            {
+                var p = Pedido(HttpMethod.Post, $"/storage/v1/object/miniaturas/{ruta}");
+                p.Content = new ByteArrayContent(chica);
+                p.Content.Headers.ContentType = new("image/jpeg");
+                return p;
+            });
+            return ruta;
+        }
+        catch (SesionVencidaException) { throw; }
+        catch (Exception e) when (e is AppException or JSException) { return ""; }
+    }
+
+    public async Task BorrarMiniaturaAsync(string ruta)
+    {
+        if (ruta.Length == 0) return;
+        try
+        {
+            using var _ = await AutenticadoAsync(() => Pedido(HttpMethod.Delete, $"/storage/v1/object/miniaturas/{ruta}"));
+        }
+        catch (AppException) { /* queda un archivo suelto; no afecta a la app */ }
+    }
+
+    private string IdUsuario()
+    {
+        try
+        {
+            var parte = _sesion!.AccessToken.Split('.')[1].Replace('-', '+').Replace('_', '/');
+            parte = parte.PadRight(parte.Length + (4 - parte.Length % 4) % 4, '=');
+            using var json = JsonDocument.Parse(Convert.FromBase64String(parte));
+            return json.RootElement.GetProperty("sub").GetString()!;
+        }
+        catch (Exception e) when (e is FormatException or JsonException or IndexOutOfRangeException or KeyNotFoundException)
+        {
+            throw new AppException("No se pudo identificar al usuario.");
+        }
     }
 
     public async Task BorrarAsync(long id)
@@ -165,7 +238,7 @@ public sealed class SupabaseService(HttpClient http, IConfiguration config, IJSR
     {
         if (r.IsSuccessStatusCode) return;
         var detalle = await r.Content.ReadAsStringAsync();
-        throw new AppException($"El servidor respondió {(int)r.StatusCode}. {detalle}");
+        throw new AppException($"El servidor respondió {(int)r.StatusCode}. {detalle}", r.StatusCode);
     }
 
     private async Task GuardarSesionAsync(HttpResponseMessage r)

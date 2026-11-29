@@ -7,6 +7,7 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const MAXIMO = 1_500_000; // bytes que se leen de cada página
+const MAXIMO_IMAGEN = 5_000_000;
 
 const responder = (cuerpo: unknown, status = 200) =>
   new Response(JSON.stringify(cuerpo), {
@@ -21,14 +22,17 @@ Deno.serve(async (req: Request) => {
   if (!(await esUsuario(req))) return responder({ error: "Sin sesión" }, 401);
 
   try {
-    const { url } = await req.json();
+    const { url, imagen } = await req.json();
+    if (imagen) return await entregarImagen(new URL(String(imagen)));
+
     const destino = new URL(String(url));
 
     if (/(^|\.)(youtube\.com|youtu\.be)$/.test(destino.hostname)) {
       const video = await youtube(destino);
       if (video) return responder(video);
     }
-    return responder(extraer(await descargar(destino)));
+    const pagina = await descargar(destino);
+    return responder(extraer(pagina.html, pagina.base));
   } catch (e) {
     return responder({ error: `No se pudo leer la página: ${(e as Error).message}` }, 422);
   }
@@ -63,17 +67,18 @@ async function validar(u: URL) {
   }
 }
 
-async function descargar(inicio: URL): Promise<string> {
+// Sigue redirecciones validando cada una.
+async function pedir(inicio: URL, accept: string): Promise<{ r: Response; base: URL }> {
   let u = inicio;
   const signal = AbortSignal.timeout(8000);
   for (let salto = 0; salto < 6; salto++) {
     await validar(u);
     const r = await fetch(u, {
-      redirect: "manual", // cada redirección se vuelve a validar
+      redirect: "manual",
       signal,
       headers: {
         "User-Agent": "Mozilla/5.0 (compatible; MisLinks/1.0)",
-        "Accept": "text/html,application/xhtml+xml",
+        "Accept": accept,
         "Accept-Language": "es-AR,es;q=0.9,en;q=0.8",
       },
     });
@@ -83,21 +88,44 @@ async function descargar(inicio: URL): Promise<string> {
       u = new URL(destino, u);
       continue;
     }
-    const tipo = r.headers.get("content-type") ?? "";
-    if (!r.ok || !tipo.includes("html")) {
+    if (!r.ok) {
       await r.body?.cancel();
-      throw new Error(r.ok ? "no es una página web" : `el sitio respondió ${r.status}`);
+      throw new Error(`el sitio respondió ${r.status}`);
     }
-    return await leer(r, tipo);
+    return { r, base: u };
   }
   throw new Error("demasiadas redirecciones");
 }
 
-async function leer(r: Response, tipo: string): Promise<string> {
+async function descargar(u: URL): Promise<{ html: string; base: URL }> {
+  const { r, base } = await pedir(u, "text/html,application/xhtml+xml");
+  const tipo = r.headers.get("content-type") ?? "";
+  if (!tipo.includes("html")) {
+    await r.body?.cancel();
+    throw new Error("no es una página web");
+  }
+  return { html: await leer(await bytesDe(r, MAXIMO), tipo), base };
+}
+
+// La app no puede bajar imágenes de otros sitios (CORS): se las pasa la función.
+async function entregarImagen(u: URL): Promise<Response> {
+  const { r } = await pedir(u, "image/jpeg,image/png,image/webp,image/gif");
+  const tipo = (r.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  if (!/^image\/(jpeg|png|webp|gif|avif)$/.test(tipo)) {
+    await r.body?.cancel();
+    throw new Error("no es una imagen");
+  }
+  const bytes = await bytesDe(r, MAXIMO_IMAGEN + 1);
+  if (bytes.length > MAXIMO_IMAGEN) throw new Error("imagen demasiado grande");
+  return new Response(bytes, { headers: { ...CORS, "Content-Type": tipo } });
+}
+
+// Lee la respuesta hasta un máximo de bytes.
+async function bytesDe(r: Response, maximo: number): Promise<Uint8Array<ArrayBuffer>> {
   const lector = r.body!.getReader();
   const partes: Uint8Array[] = [];
   let total = 0;
-  while (total < MAXIMO) {
+  while (total < maximo) {
     const { done, value } = await lector.read();
     if (done) break;
     partes.push(value);
@@ -107,7 +135,10 @@ async function leer(r: Response, tipo: string): Promise<string> {
   const bytes = new Uint8Array(total);
   let pos = 0;
   for (const p of partes) { bytes.set(p, pos); pos += p.length; }
+  return bytes;
+}
 
+function leer(bytes: Uint8Array, tipo: string): string {
   const inicio = new TextDecoder().decode(bytes.subarray(0, 4096));
   const charset = (/charset=["']?([\w-]+)/i.exec(tipo) ?? /charset=["']?([\w-]+)/i.exec(inicio))?.[1];
   try {
@@ -139,7 +170,7 @@ function limpiar(texto: string, maximo: number): string {
   return t.slice(0, maximo - 1).replace(/[\uD800-\uDBFF]$/, "") + "…";
 }
 
-function extraer(html: string) {
+function extraer(html: string, base: URL) {
   const sinScripts = html.replace(/<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1>/gi, " ");
   const metas = new Map<string, string[]>();
   for (const [etiqueta] of sinScripts.matchAll(/<meta\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi)) {
@@ -169,7 +200,18 @@ function extraer(html: string) {
     titulo: limpiar(titulo, 300),
     descripcion: limpiar(meta("og:description", "description", "twitter:description"), 500),
     etiquetas,
+    imagen: absoluta(limpiar(meta("og:image:secure_url", "og:image", "twitter:image", "twitter:image:src"), 4000), base),
   };
+}
+
+function absoluta(direccion: string, base?: URL): string {
+  if (!direccion) return "";
+  try {
+    const u = new URL(direccion, base);
+    return ["http:", "https:"].includes(u.protocol) ? u.href : "";
+  } catch {
+    return "";
+  }
 }
 
 // YouTube tiene un servicio propio (oEmbed), más confiable que leer la página.
@@ -184,5 +226,6 @@ async function youtube(u: URL) {
     titulo: limpiar(v.title ?? "", 300),
     descripcion: v.author_name ? limpiar(`Video de ${v.author_name}`, 500) : "",
     etiquetas: ["video", "youtube"],
+    imagen: absoluta(v.thumbnail_url ?? ""),
   };
 }

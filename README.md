@@ -66,6 +66,12 @@ para mandar el título de la página, sumá un campo `p_titulo`.
 2. En Supabase: **Edge Functions > Deploy a new function > Via Editor**, nombre `datos-link`,
    pegá `supabase/functions/datos-link/index.ts` y desplegá.
 
+## Miniaturas y edición
+
+1. Ejecutá `supabase/miniaturas.sql` en SQL Editor.
+2. Volvé a desplegar la función `datos-link` con el contenido actual de `index.ts`.
+3. Publicá la app. Al abrirla completa sola los links que no tengan datos.
+
 ## Para tener en cuenta
 
 - El plan Free de Supabase pausa proyectos con poca actividad en una semana. Se reactivan desde el panel.

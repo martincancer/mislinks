@@ -85,7 +85,8 @@ form > button { margin-top: 1rem; }
   margin-bottom: 1.25rem;
 }
 .alta input { background: var(--fondo); }
-.acciones { display: flex; gap: .5rem; margin-top: 1rem; }
+.acciones { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.acciones button { white-space: nowrap; }
 
 .barra { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .6rem; margin: .75rem 0; }
 .segmentado { display: flex; padding: 3px; gap: 3px; border: 1px solid var(--borde); border-radius: 10px; }
@@ -111,11 +112,26 @@ form > button { margin-top: 1rem; }
 .texto { display: grid; align-content: center; min-width: 0; }
 .titulo { font-weight: 700; overflow-wrap: anywhere; }
 .dominio { color: var(--tenue); font-size: .875rem; overflow-wrap: anywhere; }
-.descripcion { display: none; }
-.cards .descripcion {
-  display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
-  margin-top: .35rem; font-size: .9rem; color: var(--tenue); overflow-wrap: anywhere;
+.meta { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 .75rem; }
+.meta time { color: var(--tenue); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.titulo, .descripcion { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.titulo { -webkit-line-clamp: 2; line-clamp: 2; }
+.descripcion { -webkit-line-clamp: 1; line-clamp: 1; font-size: .875rem; color: var(--tenue); }
+.cards .descripcion { -webkit-line-clamp: 3; line-clamp: 3; margin-top: .35rem; }
+
+/* La sigla queda detrás: si la imagen falla o no existe, se ve el color con la inicial. */
+.imagen { position: relative; display: block; flex: none; overflow: hidden; }
+.imagen .sigla { position: absolute; inset: 0; }
+.imagen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.video {
+  position: absolute; right: .3rem; bottom: .3rem; width: 1.5rem; height: 1.5rem;
+  border-radius: 50%; background: rgb(0 0 0 / .65);
 }
+.video::after {
+  content: ""; position: absolute; left: .58rem; top: .43rem;
+  border-style: solid; border-width: .32rem 0 .32rem .5rem; border-color: transparent transparent transparent #fff;
+}
+.alta h2 { margin: .5rem 0 0; font-size: 1.15rem; }
 textarea {
   width: 100%; padding: .5rem .75rem; resize: vertical; font: inherit; color: inherit;
   background: var(--fondo); border: 1px solid var(--borde); border-radius: 8px;
@@ -124,27 +140,39 @@ textarea {
 .pie { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .marcas { display: flex; flex-wrap: wrap; gap: .3rem; }
 .marca { background: var(--marca); color: var(--sobre-marca); font-size: .8rem; padding: 0 .45rem; border-radius: 3px; }
-.borrar { border: 0; background: transparent; color: var(--tenue); font-size: .875rem; }
-.borrar:hover { color: var(--peligro); }
+.opciones { border: 0; background: transparent; color: var(--tenue); min-width: 2.75rem; font-size: 1.3rem; line-height: 1; margin-left: auto; }
+.confirmar { margin-left: auto; }
 .confirmar { display: flex; gap: .35rem; }
 .confirmar button { font-size: .875rem; white-space: nowrap; }
 
 /* Lista compacta */
 .lista { border: 1px solid var(--borde); border-radius: 12px; overflow: hidden; }
-.lista li { display: flex; align-items: center; gap: .75rem; padding: .45rem .5rem .45rem .65rem; }
+.lista li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: .5rem; padding: .6rem .35rem .6rem .65rem; }
 .lista li + li { border-top: 1px solid var(--borde); }
-.lista a { flex: 1; align-items: center; }
-.lista .sigla { width: 2rem; height: 2rem; border-radius: 6px; font-size: .95rem; }
-.lista .pie { justify-content: flex-end; }
+.lista a { align-items: center; }
+.lista .imagen { width: 4.5rem; height: 4.5rem; border-radius: 8px; }
+.lista .sigla { font-size: 1.5rem; }
+.lista .meta { justify-content: flex-start; }
+.lista .pie { flex-direction: column; align-items: flex-end; }
+.lista .marcas { justify-content: flex-end; max-width: 14rem; }
+.lista .confirmar { flex-direction: column; }
 
 /* Cards */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: .85rem; }
 .cards li { display: flex; flex-direction: column; border: 1px solid var(--borde); border-radius: 14px; overflow: hidden; }
 .cards a { flex: 1; flex-direction: column; gap: 0; }
-.cards .sigla { height: 6rem; font-size: 3rem; place-items: end start; padding: 0 .9rem .35rem; line-height: 1; }
+.cards .imagen { aspect-ratio: 16 / 10; width: 100%; }
+.cards .sigla { font-size: 3rem; place-items: end start; padding: 0 .9rem .35rem; line-height: 1; }
+.cards .video { right: .6rem; bottom: .6rem; transform: scale(1.4); }
 .cards .texto { align-content: start; gap: .2rem; padding: .75rem .9rem; }
 .cards .titulo { font-size: 1.1rem; line-height: 1.3; }
 .cards .pie { padding: 0 .4rem .4rem .9rem; }
+
+/* Una edición ocupa todo el ancho en cualquier vista. */
+.coleccion li.editando { display: block; grid-column: 1 / -1; padding: 0; }
+.coleccion li.editando .alta { margin: 0; border: 0; }
+
+.agregar .mas { display: none; }
 
 footer { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: 2rem; }
 footer span { margin-right: auto; color: var(--tenue); }
@@ -152,6 +180,15 @@ footer button { font-size: .9rem; }
 
 @media (max-width: 34rem) {
   .lista .marcas { display: none; }
+  /* Botón flotante en el teléfono */
+  .agregar {
+    position: fixed; z-index: 5; right: calc(1rem + env(safe-area-inset-right)); bottom: calc(1rem + env(safe-area-inset-bottom));
+    width: 3.75rem; height: 3.75rem; border-radius: 50%; box-shadow: 0 4px 14px rgb(0 0 0 / .35);
+  }
+  .agregar .mas { display: block; font-size: 2rem; line-height: 1; }
+  .agregar .rotulo { display: none; }
+  .agregar[aria-expanded="true"] .mas { transform: rotate(45deg); }
+  .app { padding-bottom: 6rem; }
   .barra { gap: .4rem; }
   .barra .segmentado { flex: 1 1 auto; }
   .segmentado button { flex: 1; padding-inline: .4rem; font-size: .875rem; }

@@ -24,8 +24,8 @@ else
     <main class="app">
         <header>
             <h1>Mis links</h1>
-            <button class="primario" @onclick="() => _agregando = !_agregando" aria-expanded="@(_agregando ? "true" : "false")">
-                Agregar link
+            <button class="primario agregar" aria-label="Agregar link" @onclick="AlternarAlta" aria-expanded="@(_agregando ? "true" : "false")">
+                <span class="mas" aria-hidden="true">+</span><span class="rotulo">Agregar link</span>
             </button>
         </header>
 
@@ -87,37 +87,65 @@ else
             <ul class="coleccion @_vista">
                 @foreach (var l in visibles)
                 {
-                    <li @key="l.Id" style="--tono: @l.Tono">
-                        <a href="@l.Url" target="_blank" rel="noopener noreferrer">
-                            <span class="sigla" aria-hidden="true">@char.ToUpper(l.Dominio.FirstOrDefault('?'))</span>
-                            <span class="texto">
-                                <span class="titulo">@l.Titulo</span>
-                                <span class="dominio">@l.Dominio</span>
-                                @if (l.Descripcion.Length > 0)
-                                {
-                                    <span class="descripcion">@l.Descripcion</span>
-                                }
-                            </span>
-                        </a>
-                        <div class="pie">
-                            <span class="marcas">
-                                @foreach (var e in l.Etiquetas)
-                                {
-                                    <span class="marca">@e</span>
-                                }
-                            </span>
-                            @if (_porBorrar == l.Id)
-                            {
-                                <span class="confirmar">
-                                    <button class="peligro" @onclick="() => Borrar(l)">Sí, borrar</button>
-                                    <button @onclick="() => _porBorrar = null">No</button>
+                    <li @key="l.Id" style="--tono: @l.Tono" class="@(_editando == l.Id ? "editando" : null)">
+                        @if (_editando == l.Id)
+                        {
+                            <FormularioLink Editando="l" AlGuardar="n => Editar(l, n)" AlCancelar="() => _editando = null" />
+                        }
+                        else
+                        {
+                            <a href="@l.Url" target="_blank" rel="noopener noreferrer">
+                                <span class="imagen">
+                                    <span class="sigla" aria-hidden="true">@char.ToUpper(l.Dominio.FirstOrDefault('?'))</span>
+                                    @if (l.Miniatura.Length > 0)
+                                    {
+                                        <img src="@Datos.UrlMiniatura(l.Miniatura)" alt="" loading="lazy" />
+                                    }
+                                    @if (l.EsVideo)
+                                    {
+                                        <span class="video" role="img" aria-label="Video"></span>
+                                    }
                                 </span>
-                            }
-                            else
-                            {
-                                <button class="borrar" aria-label="Borrar @l.Titulo" @onclick="() => _porBorrar = l.Id">Borrar</button>
-                            }
-                        </div>
+                                <span class="texto">
+                                    <span class="meta">
+                                        <span class="dominio">@l.Sitio</span>
+                                        <time datetime="@l.Creado.ToString("yyyy-MM-dd")">@Fecha(l.Creado)</time>
+                                    </span>
+                                    <span class="titulo">@l.Titulo</span>
+                                    @if (l.Descripcion.Length > 0)
+                                    {
+                                        <span class="descripcion">@l.Descripcion</span>
+                                    }
+                                </span>
+                            </a>
+                            <div class="pie">
+                                <span class="marcas">
+                                    @foreach (var e in l.Etiquetas)
+                                    {
+                                        <span class="marca">@e</span>
+                                    }
+                                </span>
+                                @if (_porBorrar == l.Id)
+                                {
+                                    <span class="confirmar">
+                                        <button class="peligro" @onclick="() => Borrar(l)">Sí, borrar</button>
+                                        <button @onclick="() => _porBorrar = null">No</button>
+                                    </span>
+                                }
+                                else if (_opciones == l.Id)
+                                {
+                                    <span class="confirmar">
+                                        <button @onclick="() => AbrirEdicion(l)">Editar</button>
+                                        <button class="peligro" @onclick="() => _porBorrar = l.Id">Borrar</button>
+                                        <button aria-label="Cerrar opciones" @onclick="() => _opciones = null">✕</button>
+                                    </span>
+                                }
+                                else
+                                {
+                                    <button class="opciones" aria-label="Opciones de @l.Titulo" @onclick="() => AbrirOpciones(l.Id)">⋯</button>
+                                }
+                            </div>
+                        }
                     </li>
                 }
             </ul>
@@ -143,6 +171,9 @@ else
     private string _tema = "sistema";
     private string? _error;
     private long? _porBorrar;
+    private long? _opciones;
+    private long? _editando;
+    private int _tanda;   // cambia al recargar o salir: detiene el completado anterior
     private bool _agregando;
     private bool _ocupado;
 
@@ -170,37 +201,168 @@ else
         _ocupado = true;
         _error = null;
         StateHasChanged();
-        try { _links = await Datos.ListarAsync(); }
+        var tanda = ++_tanda;
+        try
+        {
+            _links = await Datos.ListarAsync();
+            _ = CompletarPendientes(tanda);
+        }
         catch (SesionVencidaException) { Limpiar(); }
         catch (AppException e) { _error = e.Message; }
         finally { _ocupado = false; }
+    }
+
+    private async Task AlternarAlta()
+    {
+        _agregando = !_agregando;
+        _editando = null;
+        if (_agregando) await JS.InvokeVoidAsync("mislinks.arriba");
+    }
+
+    private void AbrirOpciones(long id)
+    {
+        _opciones = id;
+        _porBorrar = null;
+    }
+
+    private void AbrirEdicion(Link l)
+    {
+        _editando = l.Id;
+        _agregando = false;
+        _opciones = null;
     }
 
     private async Task Agregar(NuevoLink nuevo)
     {
         try
         {
-            _links.Insert(0, await Datos.AgregarAsync(nuevo));
+            var miniatura = string.IsNullOrEmpty(nuevo.Imagen) ? "" : await Datos.CrearMiniaturaAsync(nuevo.Imagen);
+            var link = await Datos.AgregarAsync(nuevo, miniatura);
+            _links.Insert(0, link);
             _agregando = false;
             _busqueda = "";
             _etiqueta = null;
+            if (!link.Revisado) _ = CompletarPendientes(_tanda);
         }
         catch (SesionVencidaException) { Limpiar(); }
         StateHasChanged();
     }
 
+    private async Task Editar(Link l, NuevoLink n)
+    {
+        try
+        {
+            var anterior = l.Miniatura;
+            var miniatura = n.Url == l.Url ? anterior : "";
+            if (!string.IsNullOrEmpty(n.Imagen))
+            {
+                var nueva = await Datos.CrearMiniaturaAsync(n.Imagen);
+                if (nueva.Length > 0) miniatura = nueva;
+            }
+
+            var cambiado = await Datos.ActualizarAsync(l.Id, new
+            {
+                url = n.Url, titulo = n.Titulo, descripcion = n.Descripcion,
+                etiquetas = n.Etiquetas, miniatura, revisado = n.Revisado
+            });
+            Reemplazar(cambiado);
+            if (anterior != cambiado.Miniatura) await Datos.BorrarMiniaturaAsync(anterior);
+            _editando = null;
+            if (_etiqueta is not null && !Etiquetas.Contains(_etiqueta)) _etiqueta = null;
+            if (!cambiado.Revisado) _ = CompletarPendientes(_tanda);
+        }
+        catch (SesionVencidaException) { Limpiar(); }
+        StateHasChanged();
+    }
+
+    private void Reemplazar(Link nuevo)
+    {
+        var i = _links.FindIndex(x => x.Id == nuevo.Id);
+        if (i >= 0) _links[i] = nuevo;
+    }
+
+    private bool _completando;
+
+    /// <summary>
+    /// Completa en segundo plano los links que llegaron sin datos (por ejemplo, desde el Atajo).
+    /// Solo llena lo que está vacío o tiene el valor por defecto.
+    /// </summary>
+    private async Task CompletarPendientes(int tanda)
+    {
+        if (_completando) return;
+        _completando = true;
+        var intentados = new HashSet<long>();
+        try
+        {
+            while (tanda == _tanda)
+            {
+                var l = _links.FirstOrDefault(x => !x.Revisado && x.Id != _editando && !intentados.Contains(x.Id));
+                if (l is null) break;
+                intentados.Add(l.Id);
+
+                DatosPagina? datos = null;
+                try { datos = await Datos.ObtenerDatosAsync(l.Url); }
+                // 422: la página no se puede leer. Se marca para no insistir.
+                catch (AppException e) when (e.Estado == System.Net.HttpStatusCode.UnprocessableEntity) { }
+
+                // Una función sin actualizar no informa imagen: no se marca nada todavía.
+                if (datos is { Imagen: null }) break;
+
+                var miniatura = l.Miniatura;
+                if (miniatura.Length == 0 && !string.IsNullOrEmpty(datos?.Imagen))
+                    miniatura = await Datos.CrearMiniaturaAsync(datos.Imagen);
+
+                // Mientras tanto pudo editarse, borrarse o cerrarse la sesión.
+                if (tanda != _tanda || !_links.Contains(l) || _editando == l.Id)
+                {
+                    if (miniatura != l.Miniatura) await Datos.BorrarMiniaturaAsync(miniatura);
+                    continue;
+                }
+
+                var sinTitulo = l.SinTitulo;
+                var cambiado = await Datos.ActualizarAsync(l.Id, new
+                {
+                    titulo = sinTitulo && !string.IsNullOrEmpty(datos?.Titulo) ? datos.Titulo : l.Titulo,
+                    descripcion = l.Descripcion.Length == 0 ? datos?.Descripcion ?? "" : l.Descripcion,
+                    etiquetas = sinTitulo && l.Etiquetas.Length == 0 ? datos?.Etiquetas ?? [] : l.Etiquetas,
+                    miniatura,
+                    revisado = true
+                });
+                if (tanda == _tanda) Reemplazar(cambiado);
+                StateHasChanged();
+            }
+        }
+        catch (SesionVencidaException) { Limpiar(); StateHasChanged(); }
+        // Sin conexión o función no disponible: se reintenta la próxima vez que se abra.
+        catch (AppException) { }
+        finally { _completando = false; }
+
+        // Si se recargó la lista mientras tanto, se sigue con la nueva.
+        if (tanda != _tanda && _estado == Estado.Adentro && !_ocupado) await CompletarPendientes(_tanda);
+    }
+
     private async Task Borrar(Link l)
     {
         _porBorrar = null;
+        _opciones = null;
         _error = null;
         try
         {
             await Datos.BorrarAsync(l.Id);
-            _links.Remove(l);
+            _links.RemoveAll(x => x.Id == l.Id);
+            await Datos.BorrarMiniaturaAsync(l.Miniatura);
             if (_etiqueta is not null && !Etiquetas.Contains(_etiqueta)) _etiqueta = null;
         }
         catch (SesionVencidaException) { Limpiar(); }
         catch (AppException e) { _error = e.Message; }
+    }
+
+    private static string Fecha(DateTimeOffset creado)
+    {
+        string[] meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+        var f = creado.ToLocalTime();
+        var texto = $"{f.Day} {meses[f.Month - 1]}";
+        return f.Year == DateTime.Now.Year ? texto : $"{texto} {f.Year}";
     }
 
     private async Task Salir()
@@ -211,6 +373,9 @@ else
 
     private void Limpiar()
     {
+        _tanda++;
+        _editando = null;
+        _opciones = null;
         _links = [];
         _busqueda = "";
         _etiqueta = null;

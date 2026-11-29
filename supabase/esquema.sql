@@ -13,6 +13,10 @@ alter table public.links
   add column if not exists descripcion text not null default ''
   check (length(descripcion) <= 1000);
 
+-- Para miniaturas ejecutá además supabase/miniaturas.sql
+alter table public.links add column if not exists miniatura text not null default '';
+alter table public.links add column if not exists revisado boolean not null default false;
+
 create index if not exists links_usuario_creado on public.links (user_id, creado desc);
 
 -- Row Level Security: cada usuario ve y modifica solo sus filas.
