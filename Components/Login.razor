@@ -1,0 +1,45 @@
+@inject SupabaseService Datos
+
+<main class="ingreso">
+    <h1>Mis links</h1>
+    <p>Ingresá para ver lo que guardaste.</p>
+
+    <form @onsubmit="Ingresar">
+        <label for="email">Correo</label>
+        <input id="email" type="email" autocomplete="username" required @bind="_email" />
+
+        <label for="clave">Contraseña</label>
+        <input id="clave" type="password" autocomplete="current-password" required @bind="_clave" />
+
+        @if (_error is not null)
+        {
+            <p class="aviso" role="alert">@_error</p>
+        }
+
+        <button class="primario" type="submit" disabled="@_ocupado">
+            @(_ocupado ? "Ingresando…" : "Ingresar")
+        </button>
+    </form>
+</main>
+
+@code {
+    [Parameter] public EventCallback AlIngresar { get; set; }
+
+    private string _email = "";
+    private string _clave = "";
+    private string? _error;
+    private bool _ocupado;
+
+    private async Task Ingresar()
+    {
+        _ocupado = true;
+        _error = null;
+        try
+        {
+            await Datos.IngresarAsync(_email.Trim(), _clave);
+            await AlIngresar.InvokeAsync();
+        }
+        catch (AppException e) { _error = e.Message; }
+        finally { _ocupado = false; }
+    }
+}

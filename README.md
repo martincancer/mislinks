@@ -1,0 +1,73 @@
+# Mis links
+
+Guardá links y miralos desde Windows y iPhone. Blazor WebAssembly (PWA) + Supabase.
+
+## 1. Supabase (datos y login)
+
+1. Creá un proyecto en <https://supabase.com> (plan Free).
+2. En **SQL Editor**, ejecutá completo `supabase/esquema.sql`.
+3. En **Authentication > Users > Add user**, creá tu usuario (marcá *Auto Confirm User*).
+4. En la configuración de **Authentication**, desactivá **Allow new users to sign up**.
+5. Copiá la **Project URL** y la clave **publishable** (o la `anon`) a `wwwroot/appsettings.json`.
+
+La clave publicable puede estar en el repositorio: lo que protege los datos es Row Level Security.
+**Nunca** pongas ahí la clave `secret` ni la `service_role`.
+
+## 2. Probar en la PC
+
+Necesitás el SDK de .NET 10.
+
+    dotnet run
+
+Abrí la dirección que muestra la consola.
+
+## 3. Publicar en GitHub Pages
+
+1. Creá un repositorio público y subí el contenido de esta carpeta a la rama `main`
+   (el `.csproj` tiene que quedar en la raíz; incluí la carpeta `.github`).
+2. En el repositorio: **Settings > Pages > Source: GitHub Actions**.
+3. En **Actions**, ejecutá *Publicar en GitHub Pages* (o hacé otro push).
+4. La app queda en `https://TU-USUARIO.github.io/TU-REPO/`.
+
+## 4. Instalar
+
+- **iPhone:** abrí la dirección en Safari > Compartir > **Agregar a inicio**.
+- **Windows:** en Edge o Chrome, usá el botón **Instalar** de la barra de direcciones.
+
+Después de publicar cambios, cerrá la app por completo y volvé a abrirla (puede hacer falta dos veces).
+
+## 5. Atajo del iPhone (guardar desde Compartir)
+
+Primero ejecutá `supabase/clave-atajo.sql` con tu correo y una clave larga.
+En PowerShell podés generar una así:
+
+    [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+
+En la app **Atajos**:
+
+1. Creá un atajo llamado *Guardar link*.
+2. En sus detalles, activá **Mostrar en la hoja de compartir** y aceptá solo **URL** y **páginas web de Safari**.
+3. Agregá la acción **Obtener URL de la entrada**.
+4. Agregá **Obtener contenido de URL** con:
+   - URL: `https://TU-PROYECTO.supabase.co/rest/v1/rpc/guardar_link`
+   - Método: `POST`
+   - Encabezado: `apikey` = tu clave publicable
+   - Cuerpo de la solicitud: JSON, con dos campos de texto:
+     `p_clave` = tu clave del atajo, `p_url` = la variable *URL* del paso 3
+5. Agregá **Mostrar notificación** con el resultado del paso 4.
+
+Los nombres de las acciones pueden variar un poco según la versión de iOS.
+Si la notificación dice `Link guardado`, funcionó. El título queda con el nombre del sitio;
+para mandar el título de la página, sumá un campo `p_titulo`.
+
+## Autocompletar datos del link
+
+1. En instalaciones anteriores, ejecutá `supabase/descripcion.sql` (una vez).
+2. En Supabase: **Edge Functions > Deploy a new function > Via Editor**, nombre `datos-link`,
+   pegá `supabase/functions/datos-link/index.ts` y desplegá.
+
+## Para tener en cuenta
+
+- El plan Free de Supabase pausa proyectos con poca actividad en una semana. Se reactivan desde el panel.
+- No hay backups automáticos: usá **Exportar** cada tanto.
+- La app abre sin conexión, pero para ver y guardar links necesita internet.

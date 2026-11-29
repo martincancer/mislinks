@@ -1,0 +1,137 @@
+@implements IDisposable
+@inject SupabaseService Datos
+
+<form class="alta" @onsubmit="Guardar">
+    <label for="url">Dirección</label>
+    <input id="url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"
+           placeholder="https://" required @bind="_url" @bind:event="oninput" @bind:after="Completar" />
+    <p class="estado" aria-live="polite">@_estado</p>
+
+    <label for="titulo">Título <small>(si lo dejás vacío, se usa el sitio)</small></label>
+    <input id="titulo" maxlength="300" @bind="_titulo" @bind:event="oninput" />
+
+    <label for="descripcion">Descripción <small>(opcional)</small></label>
+    <textarea id="descripcion" rows="3" maxlength="1000" @bind="_descripcion" @bind:event="oninput"></textarea>
+
+    <label for="etiquetas">Etiquetas <small>(separadas por comas)</small></label>
+    <input id="etiquetas" autocapitalize="off" placeholder="sql, clases" @bind="_etiquetas" @bind:event="oninput" />
+
+    @if (_error is not null)
+    {
+        <p class="aviso" role="alert">@_error</p>
+    }
+
+    <div class="acciones">
+        <button class="primario" type="submit" disabled="@_ocupado">
+            @(_ocupado ? "Guardando…" : "Guardar link")
+        </button>
+        <button type="button" @onclick="AlCancelar">Cancelar</button>
+    </div>
+</form>
+
+@code {
+    [Parameter, EditorRequired] public Func<NuevoLink, Task> AlGuardar { get; set; } = default!;
+    [Parameter] public EventCallback AlCancelar { get; set; }
+
+    private string _url = "";
+    private string _titulo = "";
+    private string _descripcion = "";
+    private string _etiquetas = "";
+    private string? _estado;
+    private string? _error;
+    private bool _ocupado;
+
+    // Lo último que se completó solo. Lo que escribe la persona no se pisa.
+    private string _tituloAuto = "";
+    private string _descripcionAuto = "";
+    private string _etiquetasAuto = "";
+    private CancellationTokenSource? _espera;
+
+    private static Uri? Interpretar(string texto)
+    {
+        var url = texto.Trim();
+        if (!url.Contains("://")) url = "https://" + url;
+
+        return Uri.TryCreate(url, UriKind.Absolute, out var u) &&
+               (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps) &&
+               !url.Any(char.IsWhiteSpace) && (u.Host.Contains('.') || u.Host == "localhost")
+            ? u : null;
+    }
+
+    private async Task Completar()
+    {
+        _espera?.Cancel();
+        var espera = _espera = new CancellationTokenSource();
+        _estado = null;
+
+        // Lo completado para la dirección anterior ya no corresponde.
+        if (_titulo == _tituloAuto) _titulo = _tituloAuto = "";
+        if (_descripcion == _descripcionAuto) _descripcion = _descripcionAuto = "";
+        if (_etiquetas == _etiquetasAuto) _etiquetas = _etiquetasAuto = "";
+
+        var u = Interpretar(_url);
+        if (u is null) return;
+
+        try
+        {
+            // Si se está escribiendo, se espera a que termine.
+            await Task.Delay(800, espera.Token);
+            _estado = "Buscando datos de la página…";
+            StateHasChanged();
+
+            var datos = await Datos.ObtenerDatosAsync(u.AbsoluteUri);
+            if (espera.IsCancellationRequested) return;
+
+            Poner(ref _titulo, ref _tituloAuto, datos?.Titulo);
+            Poner(ref _descripcion, ref _descripcionAuto, datos?.Descripcion);
+            Poner(ref _etiquetas, ref _etiquetasAuto, string.Join(", ", datos?.Etiquetas ?? []));
+            _estado = string.IsNullOrEmpty(datos?.Titulo)
+                ? "La página no informa datos. Completalos a mano."
+                : "Datos completados. Podés editarlos antes de guardar.";
+        }
+        catch (OperationCanceledException) { }
+        catch (AppException)
+        {
+            if (!espera.IsCancellationRequested)
+                _estado = "No se pudieron traer los datos. Completalos a mano.";
+        }
+    }
+
+    private static void Poner(ref string campo, ref string auto, string? valor)
+    {
+        if (campo.Length > 0 || string.IsNullOrEmpty(valor)) return;
+        campo = auto = valor;
+    }
+
+    private async Task Guardar()
+    {
+        _error = null;
+        var u = Interpretar(_url);
+        if (u is null)
+        {
+            _error = "Esa dirección no es válida. Ejemplo: https://learn.microsoft.com";
+            return;
+        }
+
+        var url = _url.Trim();
+        if (!url.Contains("://")) url = "https://" + url;
+
+        var titulo = _titulo.Trim();
+        if (titulo.Length == 0) titulo = u.Host.StartsWith("www.") ? u.Host[4..] : u.Host;
+
+        var etiquetas = _etiquetas
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(e => e.ToLowerInvariant())
+            .Distinct()
+            .ToArray();
+
+        _espera?.Cancel();
+        _estado = null;
+        _ocupado = true;
+        try { await AlGuardar(new NuevoLink(url, titulo, _descripcion.Trim(), etiquetas)); }
+        catch (AppException e) { _error = e.Message; }
+        finally { _ocupado = false; }
+    }
+
+    public void Dispose() => _espera?.Cancel();
+}
