@@ -103,9 +103,13 @@ a 2048 px antes de subirlas, salvo que marques **Guardar original**.
 
 En **Ajustes** (al final del menú) están el tema, las paletas de colores, la exportación y el cierre de sesión.
 
-La app no puede cambiar su propio ícono. Para usar otro, copiá los tres archivos de una carpeta de `iconos/`
-sobre los de `wwwroot/` y publicá. En el iPhone hay que quitar la app de la pantalla de inicio y agregarla de nuevo
-(pide iniciar sesión otra vez).
+La app no puede cambiar su propio ícono. Para usar otro:
+
+1. Copiá los tres archivos de una carpeta de `iconos/` sobre los de `wwwroot/`.
+2. Subí el número de `?v=` en `wwwroot/index.html` y `wwwroot/manifest.webmanifest` (por ejemplo, de `2` a `3`).
+   Sin ese cambio de dirección, los navegadores siguen mostrando el ícono guardado.
+3. Publicá. En el iPhone, quitá la app de la pantalla de inicio y agregala de nuevo (pide iniciar sesión otra vez).
+   En Windows, desinstalala e instalala otra vez.
 
 ## Para tener en cuenta
 
