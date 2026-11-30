@@ -23,18 +23,7 @@ else
 {
     <div class="disposicion">
     <Menu Cuentas="Cuentas" Total="Activos.Count()" Notas="Activos.Count(l => l.EsNota)" Papelera="EnLaPapelera.Count()" Seleccion="@_categoria" AlElegir="Elegir"
-          Abierto="_menuAbierto" AlCerrar="() => _menuAbierto = false">
-        <div class="segmentado" role="group" aria-label="Tema">
-            <button aria-pressed="@Presionado(_tema == "sistema")" @onclick='() => CambiarTema("sistema")'>Auto</button>
-            <button aria-pressed="@Presionado(_tema == "claro")" @onclick='() => CambiarTema("claro")'>Claro</button>
-            <button aria-pressed="@Presionado(_tema == "oscuro")" @onclick='() => CambiarTema("oscuro")'>Oscuro</button>
-        </div>
-        <div class="exportar">
-            <button @onclick="ExportarCsv" disabled="@(!Activos.Any())">Exportar CSV</button>
-            <button @onclick="ExportarJson" disabled="@(!Activos.Any())">Exportar JSON</button>
-        </div>
-        <button @onclick="Salir">Cerrar sesión</button>
-    </Menu>
+          Abierto="_menuAbierto" AlCerrar="() => _menuAbierto = false" />
 
     <main class="app">
         <header>
@@ -43,7 +32,7 @@ else
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
             </button>
             <h1>@Titulo</h1>
-            @if (!VePapelera)
+            @if (!VePapelera && !VeAjustes)
             {
                 <button class="primario agregar" aria-label="Agregar" @onclick="AlternarAlta" aria-expanded="@(_agregando ? "true" : "false")">
                     <span class="mas" aria-hidden="true">+</span><span class="rotulo">Agregar</span>
@@ -51,161 +40,170 @@ else
             }
         </header>
 
-        @if (_agregando)
+        @if (VeAjustes)
         {
-            <FormularioLink AlGuardar="Agregar" AlGuardarNota="AgregarNota" AlCancelar="() => _agregando = false" />
-        }
-
-        <div class="barra">
-            <input class="buscador" type="search" aria-label="Buscar" placeholder="Buscar"
-                   @bind="_busqueda" @bind:event="oninput" />
-            <div class="segmentado" role="group" aria-label="Vista">
-                <button aria-pressed="@Presionado(_vista == "lista")" @onclick='() => CambiarVista("lista")'>Lista</button>
-                <button aria-pressed="@Presionado(_vista == "cards")" @onclick='() => CambiarVista("cards")'>Cards</button>
-            </div>
-        </div>
-
-        @if (Etiquetas.Count > 0)
-        {
-            <div class="filtros" role="group" aria-label="Filtrar por etiqueta">
-                @foreach (var e in Etiquetas)
-                {
-                    <button class="etiqueta" aria-pressed="@Presionado(_etiqueta == e)"
-                            @onclick="() => _etiqueta = _etiqueta == e ? null : e">@e</button>
-                }
-            </div>
-        }
-
-        @if (VePapelera)
-        {
-            <section class="panel-papelera" aria-label="Opciones de la papelera">
-                <button class="interruptor" role="switch" aria-checked="@Presionado(_vaciarAuto == true)"
-                        disabled="@(_vaciarAuto is null)" @onclick="AlternarVaciado">
-                    <span class="llave" aria-hidden="true"></span>
-                    <span>Borrar automáticamente a los 30 días<small>Se revisa cada vez que abrís la app.</small></span>
-                </button>
-                @if (_confirmarAuto)
-                {
-                    <p class="pregunta">
-                        <span>@(Vencidos == 1 ? "Hay 1 elemento con más de 30 días en la papelera: se elimina ahora." : $"Hay {Vencidos} elementos con más de 30 días en la papelera: se eliminan ahora.")</span>
-                        <button class="peligro" @onclick="() => GuardarVaciado(true)">Activar y eliminar</button>
-                        <button @onclick="() => _confirmarAuto = false">Cancelar</button>
-                    </p>
-                }
-                @if (_confirmarVaciar)
-                {
-                    <p class="pregunta">
-                        <span>@(EnLaPapelera.Count() == 1 ? "¿Eliminar para siempre 1 elemento?" : $"¿Eliminar para siempre {EnLaPapelera.Count()} elementos?")</span>
-                        <button class="peligro" @onclick="() => Eliminar(EnLaPapelera.ToList())">Sí, eliminar</button>
-                        <button @onclick="() => _confirmarVaciar = false">No</button>
-                    </p>
-                }
-                else if (EnLaPapelera.Any())
-                {
-                    <button class="peligro vaciar" @onclick="() => _confirmarVaciar = true">Vaciar papelera</button>
-                }
-            </section>
-        }
-
-        @if (_error is not null)
-        {
-            <div class="aviso" role="alert">
-                <span>@_error</span>
-                <button @onclick="Cargar">Reintentar</button>
-            </div>
-        }
-
-        @{ var visibles = Visibles(); }
-
-        @if (_ocupado)
-        {
-            <p class="vacio">Trayendo lo guardado…</p>
-        }
-        else if (VePapelera && !EnSeccion.Any())
-        {
-            <p class="vacio">La papelera está vacía.</p>
-        }
-        else if (!VePapelera && !Activos.Any() && _error is null)
-        {
-            <p class="vacio">Todavía no guardaste nada. Tocá <strong>Agregar</strong> para empezar.</p>
-        }
-        else if (VeNotas && Activos.Any() && !EnSeccion.Any())
-        {
-            <p class="vacio">Todavía no hay notas. Tocá <strong>Agregar</strong> para escribir la primera.</p>
-        }
-        else if (_categoria is not null && Activos.Any() && !EnSeccion.Any())
-        {
-            <p class="vacio">No hay nada en @Titulo todavía.</p>
-        }
-        else if (visibles.Count == 0 && EnSeccion.Any())
-        {
-            <p class="vacio">Nada coincide. Probá con otra búsqueda o sacá el filtro.</p>
+            <Ajustes Tema="@_tema" Paleta="@_paleta" AlCambiarTema="CambiarTema" AlCambiarPaleta="CambiarPaleta"
+                     PuedeExportar="Activos.Any()" AlExportarCsv="ExportarCsv" AlExportarJson="ExportarJson" AlSalir="Salir" />
         }
         else
         {
-            <ul class="coleccion @_vista">
-                @foreach (var l in visibles)
-                {
-                    <li @key="l.Id" style="--tono: @l.Tono" class="@Clase(l)">
-                        @if (_editando == l.Id)
-                        {
-                            <FormularioLink Editando="l" AlGuardar="n => Editar(l, n)" AlGuardarNota="n => EditarNota(l, n)"
-                                            AlCancelar="() => _editando = null" />
-                        }
-                        else if (_abierta == l.Id)
-                        {
-                            <VistaNota Nota="l" AlEditar="() => AbrirEdicion(l)" AlBorrar="() => Tirar(l)"
-                                       AlRestaurar="() => Restaurar(l.Id)" AlCerrar="() => _abierta = null" AlVencer="Limpiar" />
-                        }
-                        else
-                        {
-                            @if (l.EsNota)
+            @if (_agregando)
+            {
+                <FormularioLink AlGuardar="Agregar" AlGuardarNota="AgregarNota" AlCancelar="() => _agregando = false" />
+            }
+
+            <div class="barra">
+                <input class="buscador" type="search" aria-label="Buscar" placeholder="Buscar"
+                       @bind="_busqueda" @bind:event="oninput" />
+                <div class="segmentado" role="group" aria-label="Vista">
+                    <button aria-pressed="@Presionado(_vista == "lista")" @onclick='() => CambiarVista("lista")'>Lista</button>
+                    <button aria-pressed="@Presionado(_vista == "cards")" @onclick='() => CambiarVista("cards")'>Cards</button>
+                </div>
+            </div>
+
+            @if (Etiquetas.Count > 0)
+            {
+                <div class="filtros" role="group" aria-label="Filtrar por etiqueta">
+                    @foreach (var e in Etiquetas)
+                    {
+                        <button class="etiqueta" aria-pressed="@Presionado(_etiqueta == e)"
+                                @onclick="() => _etiqueta = _etiqueta == e ? null : e">@e</button>
+                    }
+                </div>
+            }
+
+            @if (VePapelera)
+            {
+                <section class="panel-papelera" aria-label="Opciones de la papelera">
+                    <button class="interruptor" role="switch" aria-checked="@Presionado(_vaciarAuto == true)"
+                            disabled="@(_vaciarAuto is null)" @onclick="AlternarVaciado">
+                        <span class="llave" aria-hidden="true"></span>
+                        <span>Borrar automáticamente a los 30 días<small>Se revisa cada vez que abrís la app.</small></span>
+                    </button>
+                    @if (_confirmarAuto)
+                    {
+                        <p class="pregunta">
+                            <span>@(Vencidos == 1 ? "Hay 1 elemento con más de 30 días en la papelera: se elimina ahora." : $"Hay {Vencidos} elementos con más de 30 días en la papelera: se eliminan ahora.")</span>
+                            <button class="peligro" @onclick="() => GuardarVaciado(true)">Activar y eliminar</button>
+                            <button @onclick="() => _confirmarAuto = false">Cancelar</button>
+                        </p>
+                    }
+                    @if (_confirmarVaciar)
+                    {
+                        <p class="pregunta">
+                            <span>@(EnLaPapelera.Count() == 1 ? "¿Eliminar para siempre 1 elemento?" : $"¿Eliminar para siempre {EnLaPapelera.Count()} elementos?")</span>
+                            <button class="peligro" @onclick="() => Eliminar(EnLaPapelera.ToList())">Sí, eliminar</button>
+                            <button @onclick="() => _confirmarVaciar = false">No</button>
+                        </p>
+                    }
+                    else if (EnLaPapelera.Any())
+                    {
+                        <button class="peligro vaciar" @onclick="() => _confirmarVaciar = true">Vaciar papelera</button>
+                    }
+                </section>
+            }
+
+            @if (_error is not null)
+            {
+                <div class="aviso" role="alert">
+                    <span>@_error</span>
+                    <button @onclick="Cargar">Reintentar</button>
+                </div>
+            }
+
+            var visibles = Visibles();
+
+            @if (_ocupado)
+            {
+                <p class="vacio">Trayendo lo guardado…</p>
+            }
+            else if (VePapelera && !EnSeccion.Any())
+            {
+                <p class="vacio">La papelera está vacía.</p>
+            }
+            else if (!VePapelera && !Activos.Any() && _error is null)
+            {
+                <p class="vacio">Todavía no guardaste nada. Tocá <strong>Agregar</strong> para empezar.</p>
+            }
+            else if (VeNotas && Activos.Any() && !EnSeccion.Any())
+            {
+                <p class="vacio">Todavía no hay notas. Tocá <strong>Agregar</strong> para escribir la primera.</p>
+            }
+            else if (_categoria is not null && Activos.Any() && !EnSeccion.Any())
+            {
+                <p class="vacio">No hay nada en @Titulo todavía.</p>
+            }
+            else if (visibles.Count == 0 && EnSeccion.Any())
+            {
+                <p class="vacio">Nada coincide. Probá con otra búsqueda o sacá el filtro.</p>
+            }
+            else
+            {
+                <ul class="coleccion @_vista">
+                    @foreach (var l in visibles)
+                    {
+                        <li @key="l.Id" style="--tono: @l.Tono" class="@Clase(l)">
+                            @if (_editando == l.Id)
                             {
-                                <button type="button" class="tarjeta" @onclick="() => Abrir(l)">@Resumen(l)</button>
+                                <FormularioLink Editando="l" AlGuardar="n => Editar(l, n)" AlGuardarNota="n => EditarNota(l, n)"
+                                                AlCancelar="() => _editando = null" />
+                            }
+                            else if (_abierta == l.Id)
+                            {
+                                <VistaNota Nota="l" AlEditar="() => AbrirEdicion(l)" AlBorrar="() => Tirar(l)"
+                                           AlRestaurar="() => Restaurar(l.Id)" AlCerrar="() => _abierta = null" AlVencer="Limpiar" />
                             }
                             else
                             {
-                                <a class="tarjeta" href="@l.Url" target="_blank" rel="noopener noreferrer">@Resumen(l)</a>
-                            }
-                            <div class="pie">
-                                <span class="marcas">
-                                    @foreach (var e in l.Etiquetas)
-                                    {
-                                        <span class="marca">@e</span>
-                                    }
-                                </span>
-                                @if (_porBorrar == l.Id)
+                                @if (l.EsNota)
                                 {
-                                    <span class="confirmar">
-                                        <button class="peligro" @onclick="() => Eliminar([l])">Eliminar para siempre</button>
-                                        <button @onclick="() => _porBorrar = null">No</button>
-                                    </span>
-                                }
-                                else if (_opciones == l.Id)
-                                {
-                                    <span class="confirmar">
-                                        @if (l.Borrado is null)
-                                        {
-                                            <button @onclick="() => AbrirEdicion(l)">Editar</button>
-                                            <button class="peligro" @onclick="() => Tirar(l)">Borrar</button>
-                                        }
-                                        else
-                                        {
-                                            <button @onclick="() => Restaurar(l.Id)">Restaurar</button>
-                                            <button class="peligro" @onclick="() => _porBorrar = l.Id">Eliminar</button>
-                                        }
-                                        <button aria-label="Cerrar opciones" @onclick="() => _opciones = null">✕</button>
-                                    </span>
+                                    <button type="button" class="tarjeta" @onclick="() => Abrir(l)">@Resumen(l)</button>
                                 }
                                 else
                                 {
-                                    <button class="opciones" aria-label="Opciones de @l.Titulo" @onclick="() => AbrirOpciones(l.Id)">⋯</button>
+                                    <a class="tarjeta" href="@l.Url" target="_blank" rel="noopener noreferrer">@Resumen(l)</a>
                                 }
-                            </div>
-                        }
-                    </li>
-                }
-            </ul>
+                                <div class="pie">
+                                    <span class="marcas">
+                                        @foreach (var e in l.Etiquetas)
+                                        {
+                                            <span class="marca">@e</span>
+                                        }
+                                    </span>
+                                    @if (_porBorrar == l.Id)
+                                    {
+                                        <span class="confirmar">
+                                            <button class="peligro" @onclick="() => Eliminar([l])">Eliminar para siempre</button>
+                                            <button @onclick="() => _porBorrar = null">No</button>
+                                        </span>
+                                    }
+                                    else if (_opciones == l.Id)
+                                    {
+                                        <span class="confirmar">
+                                            @if (l.Borrado is null)
+                                            {
+                                                <button @onclick="() => AbrirEdicion(l)">Editar</button>
+                                                <button class="peligro" @onclick="() => Tirar(l)">Borrar</button>
+                                            }
+                                            else
+                                            {
+                                                <button @onclick="() => Restaurar(l.Id)">Restaurar</button>
+                                                <button class="peligro" @onclick="() => _porBorrar = l.Id">Eliminar</button>
+                                            }
+                                            <button aria-label="Cerrar opciones" @onclick="() => _opciones = null">✕</button>
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <button class="opciones" aria-label="Opciones de @l.Titulo" @onclick="() => AbrirOpciones(l.Id)">⋯</button>
+                                    }
+                                </div>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+
         }
 
         @if (_deshacer is { } tirado)
@@ -229,6 +227,7 @@ else
     private string? _etiqueta;
     private string _vista = "lista";
     private string _tema = "sistema";
+    private string _paleta = "resaltador";
     private string? _error;
     private long? _porBorrar;
     private long? _opciones;
@@ -251,9 +250,11 @@ else
     private bool VePapelera => _categoria == Menu.ClavePapelera;
 
     private bool VeNotas => _categoria == Menu.ClaveNotas;
+    private bool VeAjustes => _categoria == Menu.ClaveAjustes;
 
     private string Titulo =>
-        _categoria is null ? "Todo" : VeNotas ? "Notas" : VePapelera ? "Papelera" : Categorias.Nombre(_categoria);
+        _categoria is null ? "Todo" : VeNotas ? "Notas" : VePapelera ? "Papelera"
+        : VeAjustes ? "Ajustes" : Categorias.Nombre(_categoria);
 
     private IEnumerable<Link> Activos => _links.Where(l => l.Borrado is null);
 
@@ -281,6 +282,7 @@ else
 
         _vista = await JS.InvokeAsync<string?>("mislinks.leer", "mislinks.vista") ?? "lista";
         _tema = await JS.InvokeAsync<string?>("mislinks.leer", "mislinks.tema") ?? "sistema";
+        _paleta = await JS.InvokeAsync<string?>("mislinks.leer", "mislinks.paleta") ?? "resaltador";
 
         if (!Datos.Configurado) _estado = Estado.SinConfigurar;
         else if (await Datos.RestaurarSesionAsync()) await Cargar();
@@ -340,7 +342,7 @@ else
         _confirmarVaciar = false;
         _deshacer = null;
         _abierta = null;
-        if (VePapelera) _agregando = false;
+        if (VePapelera || VeAjustes) _agregando = false;
         await JS.InvokeVoidAsync("mislinks.arriba");
         try { await FirmarMinis(); }
         catch (SesionVencidaException) { Limpiar(); }
@@ -736,6 +738,12 @@ else
     {
         _tema = tema;
         await JS.InvokeVoidAsync("mislinks.tema", tema);
+    }
+
+    private async Task CambiarPaleta(string paleta)
+    {
+        _paleta = paleta;
+        await JS.InvokeVoidAsync("mislinks.paleta", paleta);
     }
 
     private async Task ExportarJson()

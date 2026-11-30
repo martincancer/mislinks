@@ -21,14 +21,14 @@
 
     <ul class="aparte">
         <li>@Opcion(ClavePapelera, "Papelera", Papelera)</li>
+        <li>@Opcion(ClaveAjustes, "Ajustes", null)</li>
     </ul>
-
-    <div class="menu-pie">@ChildContent</div>
 </nav>
 
 @code {
     public const string ClaveNotas = "notas";
     public const string ClavePapelera = "papelera";
+    public const string ClaveAjustes = "ajustes";
 
     /// <summary>Cantidad de links por clave de categoría.</summary>
     [Parameter, EditorRequired] public IReadOnlyDictionary<string, int> Cuentas { get; set; } = default!;
@@ -42,9 +42,8 @@
     /// <summary>Solo importa en pantallas chicas, donde el menú se despliega.</summary>
     [Parameter] public bool Abierto { get; set; }
     [Parameter] public EventCallback AlCerrar { get; set; }
-    [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    private RenderFragment Opcion(string? clave, string nombre, int cuenta) => @<button
+    private RenderFragment Opcion(string? clave, string nombre, int? cuenta) => @<button
         class="seccion @(cuenta == 0 ? "sin-nada" : null)" aria-current="@(Seleccion == clave ? "page" : null)"
         @onclick="() => AlElegir.InvokeAsync(clave)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="@Icono(clave)" /></svg>
@@ -62,6 +61,7 @@
         "videos" => "M4 5h16v14H4zM10 9l5 3-5 3z",
         "otros" => "M6 12h.01M12 12h.01M18 12h.01",
         ClaveNotas => "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
+        ClaveAjustes => "M4 6h10M18 6h2M14 4v4M4 12h2M10 12h10M10 10v4M4 18h9M17 18h3M17 16v4",
         ClavePapelera => "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
         _ => "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"
     };

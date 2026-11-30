@@ -1,0 +1,59 @@
+<div class="ajustes">
+    <section aria-labelledby="a-tema">
+        <h2 id="a-tema">Tema</h2>
+        <div class="segmentado" role="group" aria-label="Tema">
+            @foreach (var (clave, nombre) in Temas)
+            {
+                <button aria-pressed="@(Tema == clave ? "true" : "false")" @onclick="() => AlCambiarTema.InvokeAsync(clave)">@nombre</button>
+            }
+        </div>
+    </section>
+
+    <section aria-labelledby="a-colores">
+        <h2 id="a-colores">Colores</h2>
+        <div class="paletas" role="group" aria-label="Paleta de colores">
+            @foreach (var (clave, nombre) in Paletas)
+            {
+                <button class="paleta" aria-pressed="@(Paleta == clave ? "true" : "false")" @onclick="() => AlCambiarPaleta.InvokeAsync(clave)">
+                    <span class="muestra" data-paleta="@clave" aria-hidden="true"><i></i><b></b></span>
+                    <span>@nombre</span>
+                </button>
+            }
+        </div>
+        <p>El tema y los colores se guardan en cada equipo.</p>
+    </section>
+
+    <section aria-labelledby="a-copia">
+        <h2 id="a-copia">Copia de seguridad</h2>
+        <div class="fila">
+            <button disabled="@(!PuedeExportar)" @onclick="AlExportarCsv">Exportar CSV</button>
+            <button disabled="@(!PuedeExportar)" @onclick="AlExportarJson">Exportar JSON</button>
+        </div>
+        <p>Incluye links y el texto de las notas, no los archivos adjuntos ni la papelera.</p>
+    </section>
+
+    <section aria-labelledby="a-cuenta">
+        <h2 id="a-cuenta">Cuenta</h2>
+        <button @onclick="AlSalir">Cerrar sesión</button>
+    </section>
+</div>
+
+@code {
+    private static readonly (string, string)[] Temas = [("sistema", "Auto"), ("claro", "Claro"), ("oscuro", "Oscuro")];
+
+    // Los colores de cada una están en app.css.
+    private static readonly (string, string)[] Paletas =
+    [
+        ("resaltador", "Resaltador"), ("bosque", "Bosque"), ("atardecer", "Atardecer"),
+        ("uva", "Uva"), ("mar", "Mar"), ("grafito", "Grafito")
+    ];
+
+    [Parameter, EditorRequired] public string Tema { get; set; } = "";
+    [Parameter, EditorRequired] public string Paleta { get; set; } = "";
+    [Parameter] public EventCallback<string> AlCambiarTema { get; set; }
+    [Parameter] public EventCallback<string> AlCambiarPaleta { get; set; }
+    [Parameter] public bool PuedeExportar { get; set; }
+    [Parameter] public EventCallback AlExportarCsv { get; set; }
+    [Parameter] public EventCallback AlExportarJson { get; set; }
+    [Parameter] public EventCallback AlSalir { get; set; }
+}

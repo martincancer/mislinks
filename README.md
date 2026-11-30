@@ -99,6 +99,14 @@ Los adjuntos van a un almacenamiento privado (hasta 50 MB por archivo, 20 por no
 a 2048 px antes de subirlas, salvo que marques **Guardar original**.
 **Exportar** incluye el texto de las notas pero no los archivos.
 
+## Ajustes e ícono
+
+En **Ajustes** (al final del menú) están el tema, las paletas de colores, la exportación y el cierre de sesión.
+
+La app no puede cambiar su propio ícono. Para usar otro, copiá los tres archivos de una carpeta de `iconos/`
+sobre los de `wwwroot/` y publicá. En el iPhone hay que quitar la app de la pantalla de inicio y agregarla de nuevo
+(pide iniciar sesión otra vez).
+
 ## Para tener en cuenta
 
 - El plan Free de Supabase pausa proyectos con poca actividad en una semana. Se reactivan desde el panel.

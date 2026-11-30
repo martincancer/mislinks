@@ -17,8 +17,20 @@ window.mislinks = {
     const oscuro = valor === 'oscuro' ||
       (valor !== 'claro' && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro';
-    document.querySelector('meta[name="theme-color"]')
-      .setAttribute('content', oscuro ? '#16212c' : '#edf1f5');
+    this.colorDeBarra();
+  },
+  paleta(valor) {
+    this.guardar('mislinks.paleta', valor);
+    this.aplicarPaleta(valor);
+  },
+  aplicarPaleta(valor) {
+    document.documentElement.dataset.paleta = valor || 'resaltador';
+    this.colorDeBarra();
+  },
+  // La barra del sistema toma el color de fondo de la paleta.
+  colorDeBarra() {
+    const fondo = getComputedStyle(document.documentElement).getPropertyValue('--fondo').trim();
+    if (fondo) document.querySelector('meta[name="theme-color"]').setAttribute('content', fondo);
   },
   arriba() {
     window.scrollTo({ top: 0 });
@@ -184,6 +196,7 @@ mislinks.adjuntos = (() => {
   };
 })();
 
+mislinks.aplicarPaleta(mislinks.leer('mislinks.paleta'));
 mislinks.aplicarTema(mislinks.leer('mislinks.tema'));
 matchMedia('(prefers-color-scheme: dark)')
   .addEventListener('change', () => mislinks.aplicarTema(mislinks.leer('mislinks.tema')));

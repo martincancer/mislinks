@@ -25,6 +25,20 @@
   color-scheme: dark;
 }
 
+/* Paletas. "muestra" son los botones de Ajustes, que enseñan cada una sin aplicarla. */
+:root[data-paleta="resaltador"], .muestra[data-paleta="resaltador"] { --fondo: #edf1f5; --superficie: #ffffff; --tinta: #16212c; --tenue: #526272; --borde: #cdd7e0; --acento: #1f4fd1; --sobre-acento: #ffffff; --marca: #ffe27a; --sobre-marca: #2b2400; }
+:root[data-tema="oscuro"][data-paleta="resaltador"], :root[data-tema="oscuro"] .muestra[data-paleta="resaltador"] { --fondo: #16212c; --superficie: #202e3c; --tinta: #e7eef4; --tenue: #a3b3c2; --borde: #354759; --acento: #93b4ff; --sobre-acento: #0e1a33; --marca: #e8c547; --sobre-marca: #231d00; }
+:root[data-paleta="bosque"], .muestra[data-paleta="bosque"] { --fondo: #eef2ec; --superficie: #ffffff; --tinta: #17231a; --tenue: #52624f; --borde: #cdd8c8; --acento: #1d6b45; --sobre-acento: #ffffff; --marca: #c9ec8f; --sobre-marca: #1c2a05; }
+:root[data-tema="oscuro"][data-paleta="bosque"], :root[data-tema="oscuro"] .muestra[data-paleta="bosque"] { --fondo: #141d17; --superficie: #1f2b22; --tinta: #e6efe6; --tenue: #a2b5a5; --borde: #35483a; --acento: #7fd6a6; --sobre-acento: #08281a; --marca: #a8d062; --sobre-marca: #172303; }
+:root[data-paleta="atardecer"], .muestra[data-paleta="atardecer"] { --fondo: #f7efe9; --superficie: #ffffff; --tinta: #2b1c17; --tenue: #705a52; --borde: #e2d2c8; --acento: #b03e1e; --sobre-acento: #ffffff; --marca: #ffc7a3; --sobre-marca: #361200; }
+:root[data-tema="oscuro"][data-paleta="atardecer"], :root[data-tema="oscuro"] .muestra[data-paleta="atardecer"] { --fondo: #211815; --superficie: #2f221d; --tinta: #f3e9e4; --tenue: #c3ada3; --borde: #4d3a32; --acento: #ff9f7c; --sobre-acento: #3a1004; --marca: #e99a6c; --sobre-marca: #2a0f00; }
+:root[data-paleta="uva"], .muestra[data-paleta="uva"] { --fondo: #f1eef7; --superficie: #ffffff; --tinta: #211a31; --tenue: #5e5675; --borde: #d7d0e6; --acento: #6a38c2; --sobre-acento: #ffffff; --marca: #f6bfe6; --sobre-marca: #3a0830; }
+:root[data-tema="oscuro"][data-paleta="uva"], :root[data-tema="oscuro"] .muestra[data-paleta="uva"] { --fondo: #191523; --superficie: #251f34; --tinta: #ece8f6; --tenue: #b0a8c8; --borde: #40365a; --acento: #bda0ff; --sobre-acento: #1f0b4a; --marca: #e090c8; --sobre-marca: #2e0525; }
+:root[data-paleta="mar"], .muestra[data-paleta="mar"] { --fondo: #e9f3f4; --superficie: #ffffff; --tinta: #10272b; --tenue: #476268; --borde: #c4dbde; --acento: #006a78; --sobre-acento: #ffffff; --marca: #9de8dc; --sobre-marca: #00302a; }
+:root[data-tema="oscuro"][data-paleta="mar"], :root[data-tema="oscuro"] .muestra[data-paleta="mar"] { --fondo: #0f2024; --superficie: #182f34; --tinta: #e2f1f2; --tenue: #9bb8bc; --borde: #2e4b51; --acento: #6fd3e0; --sobre-acento: #00272d; --marca: #5fc4b4; --sobre-marca: #00241f; }
+:root[data-paleta="grafito"], .muestra[data-paleta="grafito"] { --fondo: #efefef; --superficie: #ffffff; --tinta: #1b1b1d; --tenue: #5c5c61; --borde: #d5d5d8; --acento: #2f2f33; --sobre-acento: #ffffff; --marca: #cfd6e4; --sobre-marca: #151a26; }
+:root[data-tema="oscuro"][data-paleta="grafito"], :root[data-tema="oscuro"] .muestra[data-paleta="grafito"] { --fondo: #161618; --superficie: #222225; --tinta: #ececee; --tenue: #aaaab0; --borde: #3a3a3f; --acento: #e4e4e8; --sobre-acento: #18181a; --marca: #9aa6c0; --sobre-marca: #0e1320; }
+
 * { box-sizing: border-box; }
 body {
   margin: 0;
@@ -94,10 +108,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .seccion[aria-current="page"] .cuenta { color: inherit; }
 .sin-nada:not([aria-current]) { color: var(--tenue); }
 .menu ul.aparte { margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--borde); }
-.menu-pie { display: grid; gap: .5rem; margin-top: auto; padding-top: 1rem; }
-.menu-pie button { font-size: .875rem; }
-.menu-pie .segmentado button { flex: 1; padding-inline: .3rem; }
-.exportar { display: grid; gap: .5rem; }
 .abrir-menu, .cerrar-menu, .velo { display: none; }
 select { appearance: auto; background: var(--fondo); }
 
@@ -205,6 +215,19 @@ textarea {
 .coleccion li.editando .alta { margin: 0; border: 0; }
 
 .agregar .mas { display: none; }
+
+/* Ajustes */
+.ajustes { display: grid; gap: 1rem; max-width: 38rem; }
+.ajustes section { background: var(--superficie); border: 1px solid var(--borde); border-radius: 12px; padding: 1rem; display: grid; justify-items: start; gap: .7rem; }
+.ajustes h2 { margin: 0; font-size: 1.05rem; }
+.ajustes p { margin: 0; color: var(--tenue); font-size: .875rem; }
+.fila { display: flex; flex-wrap: wrap; gap: .5rem; }
+.paletas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; width: 100%; }
+.paleta { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: .35rem; min-width: 0; padding: .5rem .15rem; border-width: 2px; border-color: transparent; background: transparent; font-size: .85rem; }
+.paleta[aria-pressed="true"] { border-color: var(--acento); font-weight: 700; }
+.muestra { position: relative; display: block; width: 100%; height: 3.5rem; border: 1px solid var(--borde); border-radius: 8px; background: var(--fondo); overflow: hidden; }
+.muestra i { position: absolute; left: 12%; right: 38%; top: 58%; height: .7rem; border-radius: 3px; background: var(--marca); }
+.muestra b { position: absolute; right: 10%; top: 20%; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--acento); }
 
 /* Notas */
 .nota .sigla { background: var(--marca); color: var(--sobre-marca); }
