@@ -72,6 +72,13 @@ para mandar el título de la página, sumá un campo `p_titulo`.
 2. Volvé a desplegar la función `datos-link` con el contenido actual de `index.ts`.
 3. Publicá la app. Al abrirla completa sola los links que no tengan datos.
 
+## Categorías
+
+1. Ejecutá `supabase/categorias.sql` en SQL Editor.
+2. Publicá la app.
+
+Cada link recibe una categoría según su dirección (reglas en `Services/Categorias.cs`). Al editarlo podés elegir otra.
+
 ## Para tener en cuenta
 
 - El plan Free de Supabase pausa proyectos con poca actividad en una semana. Se reactivan desde el panel.

@@ -21,9 +21,28 @@ else if (_estado == Estado.Afuera)
 }
 else
 {
+    <div class="disposicion">
+    <Menu Cuentas="Cuentas" Total="_links.Count" Seleccion="@_categoria" AlElegir="Elegir"
+          Abierto="_menuAbierto" AlCerrar="() => _menuAbierto = false">
+        <div class="segmentado" role="group" aria-label="Tema">
+            <button aria-pressed="@Presionado(_tema == "sistema")" @onclick='() => CambiarTema("sistema")'>Auto</button>
+            <button aria-pressed="@Presionado(_tema == "claro")" @onclick='() => CambiarTema("claro")'>Claro</button>
+            <button aria-pressed="@Presionado(_tema == "oscuro")" @onclick='() => CambiarTema("oscuro")'>Oscuro</button>
+        </div>
+        <div class="exportar">
+            <button @onclick="ExportarCsv" disabled="@(_links.Count == 0)">Exportar CSV</button>
+            <button @onclick="ExportarJson" disabled="@(_links.Count == 0)">Exportar JSON</button>
+        </div>
+        <button @onclick="Salir">Cerrar sesión</button>
+    </Menu>
+
     <main class="app">
         <header>
-            <h1>Mis links</h1>
+            <button class="abrir-menu" aria-label="Abrir menú" aria-controls="menu"
+                    aria-expanded="@(_menuAbierto ? "true" : "false")" @onclick="() => _menuAbierto = true">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+            </button>
+            <h1>@(_categoria is null ? "Todo" : Categorias.Nombre(_categoria))</h1>
             <button class="primario agregar" aria-label="Agregar link" @onclick="AlternarAlta" aria-expanded="@(_agregando ? "true" : "false")">
                 <span class="mas" aria-hidden="true">+</span><span class="rotulo">Agregar link</span>
             </button>
@@ -34,18 +53,12 @@ else
             <FormularioLink AlGuardar="Agregar" AlCancelar="() => _agregando = false" />
         }
 
-        <input class="buscador" type="search" aria-label="Buscar" placeholder="Buscar por título, sitio o etiqueta"
-               @bind="_busqueda" @bind:event="oninput" />
-
         <div class="barra">
+            <input class="buscador" type="search" aria-label="Buscar" placeholder="Buscar"
+                   @bind="_busqueda" @bind:event="oninput" />
             <div class="segmentado" role="group" aria-label="Vista">
                 <button aria-pressed="@Presionado(_vista == "lista")" @onclick='() => CambiarVista("lista")'>Lista</button>
                 <button aria-pressed="@Presionado(_vista == "cards")" @onclick='() => CambiarVista("cards")'>Cards</button>
-            </div>
-            <div class="segmentado" role="group" aria-label="Tema">
-                <button aria-pressed="@Presionado(_tema == "sistema")" @onclick='() => CambiarTema("sistema")'>Auto</button>
-                <button aria-pressed="@Presionado(_tema == "claro")" @onclick='() => CambiarTema("claro")'>Claro</button>
-                <button aria-pressed="@Presionado(_tema == "oscuro")" @onclick='() => CambiarTema("oscuro")'>Oscuro</button>
             </div>
         </div>
 
@@ -77,6 +90,10 @@ else
         else if (_links.Count == 0 && _error is null)
         {
             <p class="vacio">Todavía no hay links. Tocá <strong>Agregar link</strong> para guardar el primero.</p>
+        }
+        else if (_categoria is not null && _links.Count > 0 && !EnSeccion.Any())
+        {
+            <p class="vacio">No hay nada en @Categorias.Nombre(_categoria) todavía.</p>
         }
         else if (visibles.Count == 0 && _links.Count > 0)
         {
@@ -150,14 +167,8 @@ else
                 }
             </ul>
         }
-
-        <footer>
-            <span>@(_links.Count == 1 ? "1 link guardado" : $"{_links.Count} links guardados")</span>
-            <button @onclick="ExportarCsv" disabled="@(_links.Count == 0)">Exportar CSV</button>
-            <button @onclick="ExportarJson" disabled="@(_links.Count == 0)">Exportar JSON</button>
-            <button @onclick="Salir">Cerrar sesión</button>
-        </footer>
     </main>
+    </div>
 }
 
 @code {
@@ -176,8 +187,17 @@ else
     private int _tanda;   // cambia al recargar o salir: detiene el completado anterior
     private bool _agregando;
     private bool _ocupado;
+    private string? _categoria;   // null: todo
+    private bool _menuAbierto;
 
-    private List<string> Etiquetas => _links.SelectMany(l => l.Etiquetas).Distinct().Order().ToList();
+    private IEnumerable<Link> EnSeccion =>
+        _links.Where(l => _categoria is null || l.CategoriaEfectiva == _categoria);
+
+    private Dictionary<string, int> Cuentas =>
+        _links.GroupBy(l => l.CategoriaEfectiva).ToDictionary(g => g.Key, g => g.Count());
+
+    // Solo las etiquetas presentes en la sección elegida.
+    private List<string> Etiquetas => EnSeccion.SelectMany(l => l.Etiquetas).Distinct().Order().ToList();
 
     private static string Presionado(bool si) => si ? "true" : "false";
 
@@ -219,6 +239,17 @@ else
         if (_agregando) await JS.InvokeVoidAsync("mislinks.arriba");
     }
 
+    private async Task Elegir(string? categoria)
+    {
+        _categoria = categoria;
+        _menuAbierto = false;
+        _etiqueta = null;
+        _editando = null;
+        _opciones = null;
+        _porBorrar = null;
+        await JS.InvokeVoidAsync("mislinks.arriba");
+    }
+
     private void AbrirOpciones(long id)
     {
         _opciones = id;
@@ -242,6 +273,8 @@ else
             _agregando = false;
             _busqueda = "";
             _etiqueta = null;
+            // Si el nuevo no entra en la sección actual, se vuelve a "Todo" para que se vea.
+            if (_categoria is not null && link.CategoriaEfectiva != _categoria) _categoria = null;
             if (!link.Revisado) _ = CompletarPendientes(_tanda);
         }
         catch (SesionVencidaException) { Limpiar(); }
@@ -263,7 +296,7 @@ else
             var cambiado = await Datos.ActualizarAsync(l.Id, new
             {
                 url = n.Url, titulo = n.Titulo, descripcion = n.Descripcion,
-                etiquetas = n.Etiquetas, miniatura, revisado = n.Revisado
+                etiquetas = n.Etiquetas, miniatura, revisado = n.Revisado, categoria = n.Categoria
             });
             Reemplazar(cambiado);
             if (anterior != cambiado.Miniatura) await Datos.BorrarMiniaturaAsync(anterior);
@@ -379,6 +412,8 @@ else
         _links = [];
         _busqueda = "";
         _etiqueta = null;
+        _categoria = null;
+        _menuAbierto = false;
         _agregando = false;
         _estado = Estado.Afuera;
     }
@@ -389,7 +424,7 @@ else
         const CompareOptions opciones = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
         var palabras = _busqueda.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
-        return _links
+        return EnSeccion
             .Where(l => _etiqueta is null || l.Etiquetas.Contains(_etiqueta))
             .Where(l =>
             {
@@ -430,10 +465,10 @@ else
             return "\"" + s.Replace("\"", "\"\"") + "\"";
         }
 
-        var csv = new StringBuilder("﻿Titulo;Url;Descripcion;Etiquetas;Creado\r\n");
+        var csv = new StringBuilder("﻿Titulo;Url;Categoria;Descripcion;Etiquetas;Creado\r\n");
         foreach (var l in _links)
             csv.Append(string.Join(';',
-                Celda(l.Titulo), Celda(l.Url), Celda(l.Descripcion), Celda(string.Join(", ", l.Etiquetas)),
+                Celda(l.Titulo), Celda(l.Url), Celda(Categorias.Nombre(l.CategoriaEfectiva)), Celda(l.Descripcion), Celda(string.Join(", ", l.Etiquetas)),
                 Celda(l.Creado.ToLocalTime().ToString("yyyy-MM-dd HH:mm")))).Append("\r\n");
 
         await JS.InvokeVoidAsync("mislinks.descargar", NombreArchivo("csv"), "text/csv;charset=utf-8", csv.ToString());

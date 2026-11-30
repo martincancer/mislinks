@@ -12,7 +12,7 @@ public sealed record DatosPagina(
 /// <summary>Lo que entrega el formulario. Imagen es la dirección original, si se encontró una.</summary>
 public sealed record NuevoLink(
     string Url, string Titulo, string Descripcion, string[] Etiquetas,
-    string? Imagen = null, bool Revisado = false);
+    string? Imagen = null, bool Revisado = false, string Categoria = "");
 
 public sealed class Link
 {
@@ -24,6 +24,12 @@ public sealed class Link
     [JsonPropertyName("miniatura")] public string Miniatura { get; set; } = "";
     [JsonPropertyName("revisado")] public bool Revisado { get; set; }
     [JsonPropertyName("creado")] public DateTimeOffset Creado { get; set; }
+    /// <summary>Elegida a mano; vacía si es automática.</summary>
+    [JsonPropertyName("categoria")] public string Categoria { get; set; } = "";
+
+    [JsonIgnore]
+    public string CategoriaEfectiva =>
+        Categoria.Length > 0 ? Categoria : Categorias.Detectar(Url);
 
     [JsonIgnore]
     public string Dominio =>

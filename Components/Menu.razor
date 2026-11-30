@@ -1,0 +1,55 @@
+<div class="velo @(Abierto ? "abierto" : null)" @onclick="AlCerrar"></div>
+
+<nav id="menu" class="menu @(Abierto ? "abierto" : null)" aria-label="Secciones">
+    <div class="menu-cabeza">
+        <span class="nombre">Mis links</span>
+        <button class="cerrar-menu" aria-label="Cerrar menú" @onclick="AlCerrar">✕</button>
+    </div>
+
+    <ul>
+        <li>@Opcion(null, "Todo", Total)</li>
+    </ul>
+
+    <h2>Categorías</h2>
+    <ul>
+        @foreach (var c in Categorias.Todas)
+        {
+            <li>@Opcion(c.Clave, c.Nombre, Cuentas.GetValueOrDefault(c.Clave))</li>
+        }
+    </ul>
+
+    <div class="menu-pie">@ChildContent</div>
+</nav>
+
+@code {
+    /// <summary>Cantidad de links por clave de categoría.</summary>
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, int> Cuentas { get; set; } = default!;
+    [Parameter] public int Total { get; set; }
+    /// <summary>Categoría elegida; null es "Todo".</summary>
+    [Parameter] public string? Seleccion { get; set; }
+    [Parameter] public EventCallback<string?> AlElegir { get; set; }
+    /// <summary>Solo importa en pantallas chicas, donde el menú se despliega.</summary>
+    [Parameter] public bool Abierto { get; set; }
+    [Parameter] public EventCallback AlCerrar { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private RenderFragment Opcion(string? clave, string nombre, int cuenta) => @<button
+        class="seccion @(cuenta == 0 ? "sin-nada" : null)" aria-current="@(Seleccion == clave ? "page" : null)"
+        @onclick="() => AlElegir.InvokeAsync(clave)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="@Icono(clave)" /></svg>
+        <span>@nombre</span>
+        <span class="cuenta">@cuenta</span>
+    </button>;
+
+    private static string Icono(string? clave) => clave switch
+    {
+        "articulos" => "M6 3h9l4 4v14H6zM9 12h7M9 16h7",
+        "imagenes" => "M4 5h16v14H4zM4 17l5-5 4 4 3-3 4 4M15.5 9h.01",
+        "musica" => "M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0",
+        "podcasts" => "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21",
+        "sociales" => "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M3 20c0-3.5 2.7-5.5 6-5.5s6 2 6 5.5M16 5a3 3 0 0 1 0 6M17.5 15c2.1.6 3.5 2.4 3.5 5",
+        "videos" => "M4 5h16v14H4zM10 9l5 3-5 3z",
+        "otros" => "M6 12h.01M12 12h.01M18 12h.01",
+        _ => "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"
+    };
+}

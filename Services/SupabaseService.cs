@@ -73,7 +73,7 @@ public sealed class SupabaseService(HttpClient http, IConfiguration config, IJSR
         var todos = new List<Link>();
         while (true)
         {
-            var ruta = $"/rest/v1/links?select=id,url,titulo,descripcion,etiquetas,miniatura,revisado,creado&order=creado.desc,id.desc&limit={Pagina}&offset={todos.Count}";
+            var ruta = $"/rest/v1/links?select=id,url,titulo,descripcion,etiquetas,miniatura,revisado,creado,categoria&order=creado.desc,id.desc&limit={Pagina}&offset={todos.Count}";
             using var r = await AutenticadoAsync(() => Pedido(HttpMethod.Get, ruta));
             var parte = await r.Content.ReadFromJsonAsync<List<Link>>() ?? [];
             todos.AddRange(parte);
@@ -96,7 +96,7 @@ public sealed class SupabaseService(HttpClient http, IConfiguration config, IJSR
             var p = Pedido(HttpMethod.Post, "/rest/v1/links", new
             {
                 url = link.Url, titulo = link.Titulo, descripcion = link.Descripcion, etiquetas = link.Etiquetas,
-                miniatura, revisado = link.Revisado
+                miniatura, revisado = link.Revisado, categoria = link.Categoria
             });
             p.Headers.Add("Prefer", "return=representation");
             return p;

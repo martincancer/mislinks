@@ -17,6 +17,15 @@
     <label for="descripcion">Descripción <small>(opcional)</small></label>
     <textarea id="descripcion" rows="3" maxlength="1000" @bind="_descripcion" @bind:event="oninput"></textarea>
 
+    <label for="categoria">Categoría</label>
+    <select id="categoria" @bind="_categoria">
+        <option value="">@Automatica</option>
+        @foreach (var c in Categorias.Todas)
+        {
+            <option value="@c.Clave">@c.Nombre</option>
+        }
+    </select>
+
     <label for="etiquetas">Etiquetas <small>(separadas por comas)</small></label>
     <input id="etiquetas" autocapitalize="off" placeholder="sql, clases" @bind="_etiquetas" @bind:event="oninput" />
 
@@ -59,6 +68,12 @@
     private string? _imagen;      // imagen encontrada para la dirección actual
     private bool _buscando;
     private bool _revisado;
+    private string _categoria = "";   // vacía: automática
+
+    private string Automatica =>
+        Interpretar(_url) is { } u
+            ? $"Automática: {Categorias.Nombre(Categorias.Detectar(u.AbsoluteUri))}"
+            : "Automática";
 
     protected override void OnInitialized()
     {
@@ -68,6 +83,7 @@
         _descripcion = Editando.Descripcion;
         _etiquetas = string.Join(", ", Editando.Etiquetas);
         _revisado = true;
+        _categoria = Editando.Categoria;
     }
 
     // Pedido explícito: los datos de la página reemplazan a los actuales.
@@ -185,7 +201,7 @@
         _espera?.Cancel();
         _estado = null;
         _ocupado = true;
-        try { await AlGuardar(new NuevoLink(url, titulo, _descripcion.Trim(), etiquetas, _imagen, _revisado)); }
+        try { await AlGuardar(new NuevoLink(url, titulo, _descripcion.Trim(), etiquetas, _imagen, _revisado, _categoria)); }
         catch (AppException e) { _error = e.Message; }
         finally { _ocupado = false; }
     }

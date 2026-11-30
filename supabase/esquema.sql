@@ -16,6 +16,9 @@ alter table public.links
 -- Para miniaturas ejecutá además supabase/miniaturas.sql
 alter table public.links add column if not exists miniatura text not null default '';
 alter table public.links add column if not exists revisado boolean not null default false;
+-- Categoría elegida a mano; vacía = automática
+alter table public.links add column if not exists categoria text not null default ''
+  check (categoria in ('', 'articulos', 'imagenes', 'musica', 'podcasts', 'sociales', 'videos', 'otros'));
 
 create index if not exists links_usuario_creado on public.links (user_id, creado desc);
 

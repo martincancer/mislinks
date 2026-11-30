@@ -46,8 +46,8 @@ h1 { margin: 0; font-size: 1.9rem; line-height: 1.1; letter-spacing: -.015em; }
   background: linear-gradient(transparent 90%, var(--marca) 90%);
 }
 
-button, input { font: inherit; color: inherit; }
-input {
+button, input, select { font: inherit; color: inherit; }
+input, select {
   width: 100%;
   min-height: 2.75rem;
   padding: .5rem .75rem;
@@ -69,8 +69,36 @@ button:disabled { opacity: .5; cursor: default; }
 .primario { background: var(--acento); border-color: var(--acento); color: var(--sobre-acento); font-weight: 700; }
 .peligro { color: var(--peligro); border-color: var(--peligro); font-weight: 700; }
 
-.app { max-width: 62rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.disposicion { display: grid; grid-template-columns: 15rem minmax(0, 1fr); align-items: start; }
+.app { width: 100%; max-width: 62rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+header { display: flex; align-items: center; gap: .75rem; margin-bottom: 1.25rem; }
+header .agregar { margin-left: auto; }
+svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Menú lateral */
+.menu {
+  position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: .5rem; padding: 1.5rem .75rem 1rem;
+  background: var(--superficie); border-right: 1px solid var(--borde);
+}
+.menu-cabeza { display: flex; align-items: center; justify-content: space-between; padding: 0 .5rem; margin-bottom: .5rem; }
+.nombre { font-size: 1.35rem; font-weight: 700; letter-spacing: -.015em; background: linear-gradient(transparent 62%, var(--marca) 62% 92%, transparent 92%); padding-inline: .1em; }
+:root[data-tema="oscuro"] .nombre { background: linear-gradient(transparent 90%, var(--marca) 90%); }
+.menu ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.menu h2 { margin: .75rem .65rem .1rem; font-size: .8rem; font-weight: 700; color: var(--tenue); }
+.seccion { display: flex; align-items: center; gap: .65rem; width: 100%; min-height: 2.5rem; padding: .35rem .65rem; border: 0; background: transparent; text-align: left; }
+.seccion:hover { background: var(--fondo); }
+.seccion[aria-current="page"] { background: var(--marca); color: var(--sobre-marca); font-weight: 700; }
+.seccion svg { width: 1.2rem; height: 1.2rem; flex: none; }
+.cuenta { margin-left: auto; font-size: .85rem; font-variant-numeric: tabular-nums; color: var(--tenue); }
+.seccion[aria-current="page"] .cuenta { color: inherit; }
+.sin-nada:not([aria-current]) { color: var(--tenue); }
+.menu-pie { display: grid; gap: .5rem; margin-top: auto; padding-top: 1rem; }
+.menu-pie button { font-size: .875rem; }
+.menu-pie .segmentado button { flex: 1; padding-inline: .3rem; }
+.exportar { display: grid; gap: .5rem; }
+.abrir-menu, .cerrar-menu, .velo { display: none; }
+select { appearance: auto; background: var(--fondo); }
 
 .ingreso { max-width: 24rem; margin: 0 auto; padding: 14vh 1rem 2rem; }
 form { display: grid; gap: .35rem; }
@@ -88,7 +116,9 @@ form > button { margin-top: 1rem; }
 .acciones { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 .acciones button { white-space: nowrap; }
 
-.barra { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .6rem; margin: .75rem 0; }
+.barra { display: flex; gap: .6rem; margin-bottom: .75rem; }
+.barra .buscador { flex: 1; min-width: 0; }
+.barra .segmentado { flex: none; }
 .segmentado { display: flex; padding: 3px; gap: 3px; border: 1px solid var(--borde); border-radius: 10px; }
 .segmentado button { border: 0; background: transparent; min-height: 2.25rem; border-radius: 7px; color: var(--tenue); }
 .segmentado button[aria-pressed="true"] { background: var(--tinta); color: var(--fondo); font-weight: 700; }
@@ -174,10 +204,6 @@ textarea {
 
 .agregar .mas { display: none; }
 
-footer { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: 2rem; }
-footer span { margin-right: auto; color: var(--tenue); }
-footer button { font-size: .9rem; }
-
 @media (max-width: 34rem) {
   .lista .marcas { display: none; }
   /* Botón flotante en el teléfono */
@@ -190,11 +216,28 @@ footer button { font-size: .9rem; }
   .agregar[aria-expanded="true"] .mas { transform: rotate(45deg); }
   .app { padding-bottom: 6rem; }
   .barra { gap: .4rem; }
-  .barra .segmentado { flex: 1 1 auto; }
-  .segmentado button { flex: 1; padding-inline: .4rem; font-size: .875rem; }
+  .barra .segmentado button { padding-inline: .6rem; font-size: .875rem; }
   .filtros { flex-wrap: nowrap; overflow-x: auto; padding: 4px; margin-inline: -4px; }
   .etiqueta { flex: none; }
-  footer span { flex-basis: 100%; }
+}
+
+/* En pantallas angostas el menú queda oculto y se abre con el botón. */
+@media (max-width: 52rem) {
+  .disposicion { display: block; }
+  .abrir-menu { display: grid; place-items: center; width: 2.75rem; min-height: 2.75rem; padding: 0; flex: none; }
+  .abrir-menu svg { width: 1.4rem; height: 1.4rem; }
+  .menu {
+    position: fixed; z-index: 21; inset: 0 auto 0 0; height: auto; width: min(18rem, 85vw);
+    padding: calc(1rem + env(safe-area-inset-top)) .75rem calc(1rem + env(safe-area-inset-bottom)) calc(.75rem + env(safe-area-inset-left));
+    transform: translateX(-100%); visibility: hidden;
+    transition: transform .2s ease, visibility 0s linear .2s;
+  }
+  .menu.abierto { transform: none; visibility: visible; transition: transform .2s ease; box-shadow: 0 0 2rem rgb(0 0 0 / .35); }
+  .cerrar-menu { display: block; border: 0; background: transparent; min-width: 2.75rem; }
+  .velo.abierto { display: block; position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu, .menu.abierto { transition: none; }
 }
 
 #blazor-error-ui {
