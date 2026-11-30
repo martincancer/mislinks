@@ -133,8 +133,9 @@ form > button { margin-top: 1rem; }
 
 .coleccion { list-style: none; margin: 0; padding: 0; }
 .coleccion li { background: var(--superficie); min-width: 0; }
-.coleccion a { display: flex; gap: .85rem; min-width: 0; color: inherit; text-decoration: none; }
-.coleccion a:hover .titulo { text-decoration: underline; text-decoration-color: var(--acento); text-underline-offset: 3px; }
+.coleccion .tarjeta { display: flex; gap: .85rem; min-width: 0; color: inherit; text-decoration: none; }
+button.tarjeta { width: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; text-align: left; }
+.coleccion .tarjeta:hover .titulo { text-decoration: underline; text-decoration-color: var(--acento); text-underline-offset: 3px; }
 .sigla {
   display: grid; place-items: center; flex: none;
   background: hsl(var(--tono) 55% 38%);
@@ -180,7 +181,7 @@ textarea {
 .lista { border: 1px solid var(--borde); border-radius: 12px; overflow: hidden; }
 .lista li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: .5rem; padding: .6rem .35rem .6rem .65rem; }
 .lista li + li { border-top: 1px solid var(--borde); }
-.lista a { align-items: center; }
+.lista .tarjeta { align-items: center; }
 .lista .imagen { width: 4.5rem; height: 4.5rem; border-radius: 8px; }
 .lista .sigla { font-size: 1.5rem; }
 .lista .meta { justify-content: flex-start; }
@@ -191,7 +192,7 @@ textarea {
 /* Cards */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: .85rem; }
 .cards li { display: flex; flex-direction: column; border: 1px solid var(--borde); border-radius: 14px; overflow: hidden; }
-.cards a { flex: 1; flex-direction: column; gap: 0; }
+.cards .tarjeta { flex: 1; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; }
 .cards .imagen { aspect-ratio: 16 / 10; width: 100%; }
 .cards .sigla { font-size: 3rem; place-items: end start; padding: 0 .9rem .35rem; line-height: 1; }
 .cards .video { right: .6rem; bottom: .6rem; transform: scale(1.4); }
@@ -204,6 +205,42 @@ textarea {
 .coleccion li.editando .alta { margin: 0; border: 0; }
 
 .agregar .mas { display: none; }
+
+/* Notas */
+.nota .sigla { background: var(--marca); color: var(--sobre-marca); }
+.nota .sigla svg { width: 2rem; height: 2rem; }
+.cards .nota .sigla svg { width: 3rem; height: 3rem; }
+.alta > label[for="entrada"] { margin-top: .5rem; }
+.herramientas { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .4rem; }
+.herramientas .soltar { color: var(--tenue); font-size: .875rem; }
+.boton {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 2.5rem; padding: .4rem .85rem;
+  background: var(--superficie); border: 1px solid var(--borde); border-radius: 8px; color: inherit; text-decoration: none; cursor: pointer;
+}
+form label.boton { position: relative; margin: 0; font-weight: 400; overflow: hidden; }
+.boton input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 6rem; }
+.boton:focus-within { outline: 3px solid var(--acento); outline-offset: 2px; }
+.archivos, .adjuntos { list-style: none; margin: .25rem 0 0; padding: 0; display: grid; gap: .4rem; }
+.archivos li, .adjuntos li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; padding: .45rem .45rem .45rem .7rem; border: 1px solid var(--borde); border-radius: 8px; }
+.archivo { display: grid; flex: 1; min-width: 10rem; overflow-wrap: anywhere; }
+.archivos .archivo { min-width: 0; }
+.archivo small { color: var(--tenue); }
+.original { display: flex; align-items: center; gap: .4rem; }
+form .original { margin: .2rem 0 0; font-weight: 400; font-size: .9rem; }
+.alta .original input { width: 1.15rem; height: 1.15rem; min-height: 0; margin: 0; accent-color: var(--acento); }
+form > button.desplegar { justify-self: start; margin-top: .25rem; }
+.nota-abierta { padding: 1rem; display: grid; gap: .75rem; min-width: 0; }
+.nota-abierta h2 { margin: 0; font-size: 1.25rem; overflow-wrap: anywhere; }
+.nota-abierta p { margin: 0; }
+.contenido { white-space: pre-wrap; overflow-wrap: anywhere; }
+.contenido a { display: inline; color: var(--acento); text-decoration: underline; }
+.aclaracion { color: var(--tenue); white-space: pre-wrap; overflow-wrap: anywhere; }
+.adjuntos .foto > a { display: block; flex-basis: 100%; }
+.adjuntos img { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; border-radius: 6px; }
+.botones { display: flex; gap: .35rem; }
+.botones .boton { font-size: .875rem; }
+.nota-abierta .acciones { margin: 0; }
+@media (pointer: coarse) { .herramientas .soltar { display: none; } }
 
 /* Papelera */
 .panel-papelera { display: grid; justify-items: start; gap: .6rem; margin-bottom: .9rem; }

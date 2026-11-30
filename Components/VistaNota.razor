@@ -1,0 +1,114 @@
+@using System.Text.RegularExpressions
+@inject SupabaseService Datos
+@inject IJSRuntime JS
+
+<article class="nota-abierta">
+    <h2>@Nota.Titulo</h2>
+
+    @if (Nota.Contenido.Length > 0)
+    {
+        <div class="contenido">@foreach (var (texto, esLink) in Partes(Nota.Contenido)){@if (esLink){<a href="@texto" target="_blank" rel="noopener noreferrer">@texto</a>}else{@texto}}</div>
+    }
+    @if (Nota.Descripcion.Length > 0)
+    {
+        <p class="aclaracion">@Nota.Descripcion</p>
+    }
+
+    @if (Nota.Adjuntos.Length > 0)
+    {
+        <ul class="adjuntos">
+            @foreach (var a in Nota.Adjuntos)
+            {
+                var direccion = _direcciones.GetValueOrDefault(a.Ruta);
+                <li @key="a.Ruta" class="@(a.EsImagen ? "foto" : null)">
+                    @if (a.EsImagen && direccion is not null)
+                    {
+                        <a href="@direccion" target="_blank" rel="noopener noreferrer"><img src="@direccion" alt="@a.Nombre" loading="lazy" /></a>
+                    }
+                    <span class="archivo"><span>@a.Nombre</span><small>@a.Peso</small></span>
+                    @if (direccion is not null)
+                    {
+                        <span class="botones">
+                            <a class="boton" href="@direccion" target="_blank" rel="noopener noreferrer">Abrir</a>
+                            <a class="boton" href="@($"{direccion}&download={Uri.EscapeDataString(a.Nombre)}")">Descargar</a>
+                        </span>
+                    }
+                </li>
+            }
+        </ul>
+        @if (_cargando)
+        {
+            <p class="estado">Cargando archivos…</p>
+        }
+        else if (_error is not null)
+        {
+            <div class="aviso" role="alert"><span>@_error</span><button @onclick="Firmar">Reintentar</button></div>
+        }
+    }
+
+    <div class="acciones">
+        @if (Nota.Contenido.Length > 0)
+        {
+            <button @onclick="Copiar">@(_copiado ? "Copiado" : "Copiar texto")</button>
+        }
+        @if (Nota.Borrado is null)
+        {
+            <button @onclick="AlEditar">Editar</button>
+            <button class="peligro" @onclick="AlBorrar">Borrar</button>
+        }
+        else
+        {
+            <button @onclick="AlRestaurar">Restaurar</button>
+        }
+        <button class="primario" @onclick="AlCerrar">Cerrar</button>
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public Link Nota { get; set; } = default!;
+    [Parameter] public EventCallback AlEditar { get; set; }
+    [Parameter] public EventCallback AlBorrar { get; set; }
+    [Parameter] public EventCallback AlRestaurar { get; set; }
+    [Parameter] public EventCallback AlCerrar { get; set; }
+    /// <summary>La sesión venció mientras se pedían los archivos.</summary>
+    [Parameter] public EventCallback AlVencer { get; set; }
+
+    private Dictionary<string, string> _direcciones = [];
+    private bool _cargando;
+    private bool _copiado;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => Firmar();
+
+    private async Task Firmar()
+    {
+        if (Nota.Adjuntos.Length == 0) return;
+        _cargando = true;
+        _error = null;
+        try
+        {
+            _direcciones = await Datos.FirmarAsync(Nota.Adjuntos.Select(a => a.Ruta).ToArray(), 3600);
+            if (_direcciones.Count < Nota.Adjuntos.Length) _error = "Falta algún archivo.";
+        }
+        catch (SesionVencidaException) { await AlVencer.InvokeAsync(); }
+        catch (AppException) { _error = "No se pudieron cargar los archivos."; }
+        finally { _cargando = false; }
+    }
+
+    private async Task Copiar() => _copiado = await JS.InvokeAsync<bool>("mislinks.copiar", Nota.Contenido);
+
+    /// <summary>Separa el texto en tramos para que las direcciones se puedan tocar.</summary>
+    private static IEnumerable<(string, bool)> Partes(string texto)
+    {
+        var desde = 0;
+        foreach (Match m in Regex.Matches(texto, @"https?://[^\s<>""]+"))
+        {
+            // La puntuación del final pertenece a la oración, no a la dirección.
+            var direccion = m.Value.TrimEnd('.', ',', ';', ':', '!', '?', ')');
+            if (m.Index > desde) yield return (texto[desde..m.Index], false);
+            yield return (direccion, true);
+            desde = m.Index + direccion.Length;
+        }
+        if (desde < texto.Length) yield return (texto[desde..], false);
+    }
+}

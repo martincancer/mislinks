@@ -73,7 +73,7 @@ public sealed class SupabaseService(HttpClient http, IConfiguration config, IJSR
         var todos = new List<Link>();
         while (true)
         {
-            var ruta = $"/rest/v1/links?select=id,url,titulo,descripcion,etiquetas,miniatura,revisado,creado,categoria,borrado&order=creado.desc,id.desc&limit={Pagina}&offset={todos.Count}";
+            var ruta = $"/rest/v1/links?select=id,url,titulo,descripcion,etiquetas,miniatura,revisado,creado,categoria,borrado,tipo,contenido,adjuntos&order=creado.desc,id.desc&limit={Pagina}&offset={todos.Count}";
             using var r = await AutenticadoAsync(() => Pedido(HttpMethod.Get, ruta));
             var parte = await r.Content.ReadFromJsonAsync<List<Link>>() ?? [];
             todos.AddRange(parte);
@@ -187,7 +187,7 @@ public sealed class SupabaseService(HttpClient http, IConfiguration config, IJSR
         var eliminados = new List<Link>();
         foreach (var grupo in ids.Chunk(100))
         {
-            var ruta = $"/rest/v1/links?id=in.({string.Join(',', grupo)})&borrado=not.is.null&select=id,miniatura";
+            var ruta = $"/rest/v1/links?id=in.({string.Join(',', grupo)})&borrado=not.is.null&select=id,tipo,miniatura,adjuntos";
             using var r = await AutenticadoAsync(() =>
             {
                 var p = Pedido(HttpMethod.Delete, ruta);
@@ -218,12 +218,145 @@ public sealed class SupabaseService(HttpClient http, IConfiguration config, IJSR
         });
     }
 
-    /// <summary>Pide a la base que elimine lo vencido y borra sus miniaturas.</summary>
+    /// <summary>Pide a la base que elimine lo vencido y borra sus archivos.</summary>
     public async Task VaciarVencidosAsync()
     {
-        using var r = await AutenticadoAsync(() => Pedido(HttpMethod.Post, "/rest/v1/rpc/vaciar_papelera_vencida", new { }));
-        foreach (var miniatura in await r.Content.ReadFromJsonAsync<string[]>() ?? [])
-            await BorrarMiniaturaAsync(miniatura);
+        using var r = await AutenticadoAsync(() => Pedido(HttpMethod.Post, "/rest/v1/rpc/purgar_papelera", new { }));
+        foreach (var l in await r.Content.ReadFromJsonAsync<List<Link>>() ?? [])
+            await BorrarArchivosAsync(l);
+    }
+
+    /// <summary>Borra los archivos de algo que ya se eliminó.</summary>
+    public async Task BorrarArchivosAsync(Link l)
+    {
+        await BorrarMiniaturaAsync(l.Miniatura);
+        await BorrarAdjuntosAsync(l.Adjuntos);
+    }
+
+    // ----- Notas -----
+
+    public async Task<Link> AgregarNotaAsync(NuevaNota nota)
+    {
+        var subidos = await SubirTodosAsync(nota.Nuevos);
+        try
+        {
+            using var r = await AutenticadoAsync(() =>
+            {
+                var p = Pedido(HttpMethod.Post, "/rest/v1/links", new
+                {
+                    tipo = "nota", url = "", titulo = nota.Titulo, descripcion = nota.Descripcion,
+                    etiquetas = nota.Etiquetas, contenido = nota.Contenido,
+                    adjuntos = nota.Conservados.Concat(subidos), revisado = true
+                });
+                p.Headers.Add("Prefer", "return=representation");
+                return p;
+            });
+            var filas = await r.Content.ReadFromJsonAsync<List<Link>>();
+            return filas is [var nueva, ..] ? nueva : throw new AppException("La nota no se guardó. Probá de nuevo.");
+        }
+        catch (AppException e) when (Rechazado(e))
+        {
+            await BorrarAdjuntosAsync(subidos);
+            throw;
+        }
+    }
+
+    public async Task<Link> ActualizarNotaAsync(Link anterior, NuevaNota nota)
+    {
+        var subidos = await SubirTodosAsync(nota.Nuevos);
+        Link cambiada;
+        try
+        {
+            cambiada = await ActualizarAsync(anterior.Id, new
+            {
+                titulo = nota.Titulo, descripcion = nota.Descripcion, etiquetas = nota.Etiquetas,
+                contenido = nota.Contenido, adjuntos = nota.Conservados.Concat(subidos)
+            });
+        }
+        catch (AppException e) when (Rechazado(e))
+        {
+            await BorrarAdjuntosAsync(subidos);
+            throw;
+        }
+        // Recién con la nota guardada se borran los archivos que se quitaron.
+        await BorrarAdjuntosAsync(anterior.Adjuntos.Where(a => nota.Conservados.All(c => c.Ruta != a.Ruta)));
+        return cambiada;
+    }
+
+    // Solo si el servidor rechazó el pedido es seguro borrar lo subido: ante un corte
+    // de conexión la nota pudo haberse guardado igual, y quedaría sin sus archivos.
+    private static bool Rechazado(AppException e) => (int?)e.Estado is >= 400 and < 500;
+
+    /// <summary>Sube todos o ninguno.</summary>
+    private async Task<List<Adjunto>> SubirTodosAsync(IReadOnlyList<ArchivoElegido> archivos)
+    {
+        var subidos = new List<Adjunto>();
+        try
+        {
+            foreach (var a in archivos) subidos.Add(await SubirAsync(a));
+            return subidos;
+        }
+        catch (AppException)
+        {
+            await BorrarAdjuntosAsync(subidos);
+            throw;
+        }
+    }
+
+    // La subida la hace el navegador, así el archivo no pasa por la memoria de .NET.
+    private async Task<Adjunto> SubirAsync(ArchivoElegido archivo)
+    {
+        if (_sesion is null) throw new SesionVencidaException();
+        if (DateTimeOffset.UtcNow >= _sesion.Vence.AddMinutes(-1)) await RenovarAsync();
+
+        var carpeta = $"{IdUsuario()}/{Guid.NewGuid():N}";
+        async Task<Subida> Intentar()
+        {
+            try
+            {
+                return await js.InvokeAsync<Subida>("mislinks.adjuntos.subir", archivo.Id, new
+                {
+                    baseUrl = $"{_url}/storage/v1/object/adjuntos/", ruta = carpeta,
+                    clave = _clave, token = _sesion!.AccessToken, original = archivo.Original
+                });
+            }
+            catch (JSException) { throw new AppException($"No se pudo subir «{archivo.Nombre}»."); }
+        }
+
+        var s = await Intentar();
+        if (s.Estado == 401)
+        {
+            await RenovarAsync();
+            s = await Intentar();
+        }
+        if (s.Error is not null || s.Adjunto is null)
+            throw new AppException($"No se pudo subir «{archivo.Nombre}». {s.Error}");
+        return s.Adjunto;
+    }
+
+    public async Task BorrarAdjuntosAsync(IEnumerable<Adjunto> adjuntos)
+    {
+        var rutas = adjuntos.SelectMany(a => new[] { a.Ruta, a.Mini }).Where(r => r.Length > 0).ToArray();
+        if (rutas.Length == 0) return;
+        try
+        {
+            using var _ = await AutenticadoAsync(() =>
+                Pedido(HttpMethod.Delete, "/storage/v1/object/adjuntos", new { prefixes = rutas }));
+        }
+        catch (AppException e) when (e is not SesionVencidaException) { /* quedan archivos sueltos; no afecta a la app */ }
+    }
+
+    /// <summary>Direcciones temporales para ver archivos privados.</summary>
+    public async Task<Dictionary<string, string>> FirmarAsync(IReadOnlyCollection<string> rutas, int segundos)
+    {
+        var direcciones = new Dictionary<string, string>();
+        if (rutas.Count == 0) return direcciones;
+        using var r = await AutenticadoAsync(() =>
+            Pedido(HttpMethod.Post, "/storage/v1/object/sign/adjuntos", new { expiresIn = segundos, paths = rutas }));
+        foreach (var f in await r.Content.ReadFromJsonAsync<List<Firma>>() ?? [])
+            if (f is { Ruta: not null, Direccion: not null })
+                direcciones[f.Ruta] = $"{_url}/storage/v1{f.Direccion}";
+        return direcciones;
     }
 
     private HttpRequestMessage Pedido(HttpMethod metodo, string ruta, object? cuerpo = null)
@@ -303,6 +436,12 @@ public sealed class SupabaseService(HttpClient http, IConfiguration config, IJSR
     }
 
     private sealed record Sesion(string AccessToken, string RefreshToken, DateTimeOffset Vence);
+
+    private sealed record Subida(int Estado, string? Error, Adjunto? Adjunto);
+
+    private sealed record Firma(
+        [property: JsonPropertyName("path")] string? Ruta,
+        [property: JsonPropertyName("signedURL")] string? Direccion);
 
     private sealed record Ajustes([property: JsonPropertyName("vaciar_papelera")] bool VaciarPapelera);
 

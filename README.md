@@ -6,7 +6,7 @@ Guardá links y miralos desde Windows y iPhone. Blazor WebAssembly (PWA) + Supab
 
 1. Creá un proyecto en <https://supabase.com> (plan Free).
 2. En **SQL Editor**, ejecutá completos, en este orden: `supabase/esquema.sql`,
-   `supabase/miniaturas.sql` y `supabase/papelera.sql`.
+   `supabase/miniaturas.sql`, `supabase/papelera.sql` y `supabase/notas.sql`.
 3. En **Authentication > Users > Add user**, creá tu usuario (marcá *Auto Confirm User*).
 4. En la configuración de **Authentication**, desactivá **Allow new users to sign up**.
 5. Copiá la **Project URL** y la clave **publishable** (o la `anon`) a `wwwroot/appsettings.json`.
@@ -88,6 +88,16 @@ Cada link recibe una categoría según su dirección (reglas en `Services/Catego
 **Borrar** manda el link a la papelera, donde se puede restaurar o eliminar para siempre.
 El borrado automático a los 30 días viene desactivado; se activa desde la papelera,
 vale para todos tus equipos y se ejecuta al abrir la app.
+
+## Notas
+
+1. Ejecutá `supabase/notas.sql` en SQL Editor.
+2. Publicá la app.
+
+En **Agregar**, si el cuadro tiene solo una dirección se guarda un link; con cualquier otra cosa, una nota.
+Los adjuntos van a un almacenamiento privado (hasta 50 MB por archivo, 20 por nota). Las fotos se achican
+a 2048 px antes de subirlas, salvo que marques **Guardar original**.
+**Exportar** incluye el texto de las notas pero no los archivos.
 
 ## Para tener en cuenta
 

@@ -14,6 +14,42 @@ public sealed record NuevoLink(
     string Url, string Titulo, string Descripcion, string[] Etiquetas,
     string? Imagen = null, bool Revisado = false, string Categoria = "");
 
+/// <summary>Un archivo guardado en una nota. Las rutas son del almacenamiento privado.</summary>
+public sealed record Adjunto(
+    [property: JsonPropertyName("ruta")] string Ruta,
+    [property: JsonPropertyName("nombre")] string Nombre,
+    [property: JsonPropertyName("tipo")] string Tipo,
+    [property: JsonPropertyName("tamano")] long Tamano,
+    [property: JsonPropertyName("mini")] string Mini = "")
+{
+    /// <summary>Imagen que el navegador puede mostrar.</summary>
+    [JsonIgnore]
+    public bool EsImagen => Tipo is "image/jpeg" or "image/png" or "image/gif" or "image/webp" or "image/avif";
+
+    [JsonIgnore]
+    public string Peso => Legible(Tamano);
+
+    public static string Legible(long bytes) =>
+        bytes >= 1024 * 1024 ? $"{bytes / (1024.0 * 1024):0.#} MB" : $"{Math.Max(1, bytes / 1024)} KB";
+}
+
+/// <summary>Un archivo elegido en el formulario que todavía no se subió.</summary>
+public sealed class ArchivoElegido
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("nombre")] public string Nombre { get; set; } = "";
+    [JsonPropertyName("tamano")] public long Tamano { get; set; }
+    /// <summary>Es una foto que se puede achicar antes de subirla.</summary>
+    [JsonPropertyName("reducible")] public bool Reducible { get; set; }
+    public bool Original { get; set; }
+}
+
+/// <summary>Lo que entrega el formulario para una nota.</summary>
+public sealed record NuevaNota(
+    string Titulo, string Descripcion, string[] Etiquetas, string Contenido,
+    IReadOnlyList<Adjunto> Conservados, IReadOnlyList<ArchivoElegido> Nuevos);
+
+/// <summary>Un link o una nota.</summary>
 public sealed class Link
 {
     [JsonPropertyName("id")] public long Id { get; set; }
@@ -24,6 +60,14 @@ public sealed class Link
     [JsonPropertyName("miniatura")] public string Miniatura { get; set; } = "";
     [JsonPropertyName("revisado")] public bool Revisado { get; set; }
     [JsonPropertyName("creado")] public DateTimeOffset Creado { get; set; }
+    [JsonPropertyName("tipo")] public string Tipo { get; set; } = "link";
+    /// <summary>El texto de una nota.</summary>
+    [JsonPropertyName("contenido")] public string Contenido { get; set; } = "";
+    [JsonPropertyName("adjuntos")] public Adjunto[] Adjuntos { get; set; } = [];
+
+    [JsonIgnore]
+    public bool EsNota => Tipo == "nota";
+
     /// <summary>Cuándo se mandó a la papelera; null si no está ahí.</summary>
     [JsonPropertyName("borrado")] public DateTimeOffset? Borrado { get; set; }
     /// <summary>Elegida a mano; vacía si es automática.</summary>
@@ -31,7 +75,7 @@ public sealed class Link
 
     [JsonIgnore]
     public string CategoriaEfectiva =>
-        Categoria.Length > 0 ? Categoria : Categorias.Detectar(Url);
+        EsNota ? "" : Categoria.Length > 0 ? Categoria : Categorias.Detectar(Url);
 
     [JsonIgnore]
     public string Dominio =>

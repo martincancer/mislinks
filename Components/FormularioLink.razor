@@ -1,33 +1,96 @@
-@implements IDisposable
+@using System.Text.RegularExpressions
+@implements IAsyncDisposable
 @inject SupabaseService Datos
+@inject IJSRuntime JS
 
+@* Alta y edición, tanto de links como de notas. *@
 <form class="alta" @onsubmit="Guardar">
     @if (Editando is not null)
     {
-        <h2>Editar link</h2>
+        <h2>@(Editando.EsNota ? "Editar nota" : "Editar link")</h2>
     }
-    <label for="url">Dirección</label>
-    <input id="url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"
-           placeholder="https://" required @bind="_url" @bind:event="oninput" @bind:after="Completar" />
+
+    @if (EditaLink)
+    {
+        <label for="url">Dirección</label>
+        <input id="url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"
+               placeholder="https://" @bind="_entrada" @bind:event="oninput" @bind:after="Completar" />
+    }
+    else
+    {
+        <label for="entrada">@(Editando is null ? "Link o texto" : "Texto")</label>
+        <textarea id="entrada" rows="4" maxlength="100000"
+                  placeholder="Pegá una dirección o escribí una nota"
+                  @bind="_entrada" @bind:event="oninput" @bind:after="Completar"></textarea>
+        <div class="herramientas">
+            <button type="button" onclick="mislinks.pegar('entrada')">Pegar texto</button>
+            <label class="boton">Adjuntar<input type="file" multiple data-adjuntar /></label>
+            <span class="soltar">o arrastrá archivos acá</span>
+        </div>
+    }
     <p class="estado" aria-live="polite">@_estado</p>
 
-    <label for="titulo">Título <small>(si lo dejás vacío, se usa el sitio)</small></label>
-    <input id="titulo" maxlength="300" @bind="_titulo" @bind:event="oninput" />
-
-    <label for="descripcion">Descripción <small>(opcional)</small></label>
-    <textarea id="descripcion" rows="3" maxlength="1000" @bind="_descripcion" @bind:event="oninput"></textarea>
-
-    <label for="categoria">Categoría</label>
-    <select id="categoria" @bind="_categoria">
-        <option value="">@Automatica</option>
-        @foreach (var c in Categorias.Todas)
+    @if (HayArchivos)
+    {
+        <ul class="archivos" aria-label="Archivos adjuntos">
+            @foreach (var a in _conservados)
+            {
+                <li @key="a.Ruta">
+                    <span class="archivo"><span>@a.Nombre</span><small>@a.Peso</small></span>
+                    <button type="button" aria-label="Quitar @a.Nombre" disabled="@_ocupado" @onclick="() => _conservados.Remove(a)">✕</button>
+                </li>
+            }
+            @foreach (var a in _nuevos)
+            {
+                <li @key="a.Id">
+                    <span class="archivo">
+                        <span>@a.Nombre</span>
+                        <small>@Adjunto.Legible(a.Tamano)</small>
+                        @if (a.Reducible)
+                        {
+                            <label class="original"><input type="checkbox" @bind="a.Original" disabled="@_ocupado" /> Guardar original</label>
+                        }
+                    </span>
+                    <button type="button" aria-label="Quitar @a.Nombre" disabled="@_ocupado" @onclick="() => Quitar(a)">✕</button>
+                </li>
+            }
+        </ul>
+        @if (_nuevos.Any(a => a.Reducible))
         {
-            <option value="@c.Clave">@c.Nombre</option>
+            <p class="estado">Las fotos se achican antes de subirlas, salvo las que marques.</p>
         }
-    </select>
+    }
 
-    <label for="etiquetas">Etiquetas <small>(separadas por comas)</small></label>
-    <input id="etiquetas" autocapitalize="off" placeholder="sql, clases" @bind="_etiquetas" @bind:event="oninput" />
+    @if (Editando is null)
+    {
+        <button type="button" class="desplegar" aria-expanded="@(_detalles ? "true" : "false")" @onclick="() => _detalles = !_detalles">
+            @(_detalles ? "Ocultar detalles" : "Agregar detalles")
+        </button>
+    }
+
+    @if (_detalles || Editando is not null)
+    {
+        <label for="titulo">Título <small>(si lo dejás vacío, se usa @(SeraNota ? "la primera línea" : "el sitio"))</small></label>
+        <input id="titulo" maxlength="300" @bind="_titulo" @bind:event="oninput" />
+
+        <label for="descripcion">Descripción <small>(opcional)</small></label>
+        <textarea id="descripcion" rows="3" maxlength="1000" @bind="_descripcion" @bind:event="oninput"></textarea>
+
+        @if (!SeraNota)
+        {
+            <label for="categoria">Categoría</label>
+            <select id="categoria" @bind="_categoria">
+                <option value="">@Automatica</option>
+                @foreach (var c in Categorias.Todas)
+                {
+                    <option value="@c.Clave">@c.Nombre</option>
+                }
+            </select>
+        }
+
+        <label for="etiquetas">Etiquetas <small>(separadas por comas)</small></label>
+        <input id="etiquetas" autocapitalize="off" placeholder="sql, clases" @bind="_etiquetas" @bind:event="oninput" />
+    }
 
     @if (_error is not null)
     {
@@ -35,30 +98,34 @@
     }
 
     <div class="acciones">
-        <button class="primario" type="submit" disabled="@_ocupado">
-            @(_ocupado ? "Guardando…" : Editando is null ? "Guardar link" : "Guardar cambios")
-        </button>
-        @if (Editando is not null)
+        <button class="primario" type="submit" disabled="@(_ocupado || !HayAlgo)">@TextoGuardar</button>
+        @if (EditaLink)
         {
             <button type="button" disabled="@(_ocupado || _buscando)" @onclick="Reemplazar">Completar datos</button>
         }
-        <button type="button" @onclick="AlCancelar">Cancelar</button>
+        <button type="button" disabled="@_ocupado" @onclick="AlCancelar">Cancelar</button>
     </div>
 </form>
 
 @code {
+    private const int MaximoArchivos = 20;
+
     [Parameter, EditorRequired] public Func<NuevoLink, Task> AlGuardar { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<NuevaNota, Task> AlGuardarNota { get; set; } = default!;
     [Parameter] public EventCallback AlCancelar { get; set; }
-    /// <summary>El link que se está editando; null para uno nuevo.</summary>
+    /// <summary>Lo que se está editando; null para algo nuevo.</summary>
     [Parameter] public Link? Editando { get; set; }
 
-    private string _url = "";
+    private string _entrada = "";     // la dirección o el texto
     private string _titulo = "";
     private string _descripcion = "";
     private string _etiquetas = "";
     private string? _estado;
     private string? _error;
     private bool _ocupado;
+    private bool _detalles;
+    private List<Adjunto> _conservados = [];            // ya subidos
+    private readonly List<ArchivoElegido> _nuevos = []; // por subir
 
     // Lo último que se completó solo. Lo que escribe la persona no se pisa.
     private string _tituloAuto = "";
@@ -70,26 +137,75 @@
     private bool _revisado;
     private string _categoria = "";   // vacía: automática
 
+    private DotNetObjectReference<FormularioLink>? _destino;
+    private int _turno;
+
+    private bool EditaLink => Editando is { EsNota: false };
+    private bool HayArchivos => _conservados.Count + _nuevos.Count > 0;
+    private bool HayAlgo => _entrada.Trim().Length > 0 || (!EditaLink && HayArchivos);
+
+    /// <summary>Solo una dirección es un link; cualquier otra cosa es una nota.</summary>
+    private bool SeraNota =>
+        Editando?.EsNota ?? (HayArchivos || (_entrada.Trim().Length > 0 && !EsSoloDireccion(_entrada)));
+
+    private string TextoGuardar =>
+        _ocupado ? (_nuevos.Count > 0 ? "Subiendo…" : "Guardando…")
+        : Editando is not null ? "Guardar cambios"
+        : !HayAlgo ? "Guardar"
+        : SeraNota ? "Guardar nota" : "Guardar link";
+
     private string Automatica =>
-        Interpretar(_url) is { } u
+        Interpretar(_entrada) is { } u
             ? $"Automática: {Categorias.Nombre(Categorias.Detectar(u.AbsoluteUri))}"
             : "Automática";
 
     protected override void OnInitialized()
     {
         if (Editando is null) return;
-        _url = Editando.Url;
+        _entrada = Editando.EsNota ? Editando.Contenido : Editando.Url;
         _titulo = Editando.Titulo;
         _descripcion = Editando.Descripcion;
         _etiquetas = string.Join(", ", Editando.Etiquetas);
+        _conservados = [.. Editando.Adjuntos];
         _revisado = true;
         _categoria = Editando.Categoria;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || EditaLink) return;
+        _destino = DotNetObjectReference.Create(this);
+        _turno = await JS.InvokeAsync<int>("mislinks.adjuntos.activar", _destino);
+    }
+
+    [JSInvokable]
+    public void AlElegirArchivos(ArchivoElegido[] elegidos)
+    {
+        if (_ocupado) return;
+        _error = null;
+        var lugar = MaximoArchivos - _conservados.Count - _nuevos.Count;
+        _nuevos.AddRange(elegidos.Take(Math.Max(0, lugar)));
+        if (elegidos.Length > lugar) _error = $"Cada nota admite hasta {MaximoArchivos} archivos.";
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void AlRechazar(string mensaje)
+    {
+        _error = mensaje;
+        StateHasChanged();
+    }
+
+    private async Task Quitar(ArchivoElegido a)
+    {
+        _nuevos.Remove(a);
+        await JS.InvokeVoidAsync("mislinks.adjuntos.quitar", a.Id);
     }
 
     // Pedido explícito: los datos de la página reemplazan a los actuales.
     private async Task Reemplazar()
     {
-        var u = Interpretar(_url);
+        var u = Interpretar(_entrada);
         if (u is null) { _error = "Esa dirección no es válida."; return; }
 
         _espera?.Cancel();
@@ -127,27 +243,38 @@
             ? u : null;
     }
 
+    // Sin "http" ni "www" solo cuenta si termina en un dominio conocido: "informe.pdf" es texto.
+    private static readonly Regex FormaDeDireccion = new(
+        @"^(https?://\S+|www\.\S+|[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|net|org|ar|edu|gov|io|app|dev|info|tv|me|co|ly|be)([/?#]\S*)?)$",
+        RegexOptions.IgnoreCase);
+
+    private static bool EsSoloDireccion(string texto) =>
+        FormaDeDireccion.IsMatch(texto.Trim()) && Interpretar(texto) is not null;
+
     private async Task Completar()
     {
+        if (Editando?.EsNota == true) return;
+
         _espera?.Cancel();
         var espera = _espera = new CancellationTokenSource();
         _estado = null;
         _imagen = null;
-        _revisado = Editando is not null && _url.Trim() == Editando.Url;
+        _revisado = Editando is not null && _entrada.Trim() == Editando.Url;
 
         // Lo completado para la dirección anterior ya no corresponde.
         if (_titulo == _tituloAuto) _titulo = _tituloAuto = "";
         if (_descripcion == _descripcionAuto) _descripcion = _descripcionAuto = "";
         if (_etiquetas == _etiquetasAuto) _etiquetas = _etiquetasAuto = "";
 
-        var u = Interpretar(_url);
-        if (u is null) return;
+        var u = Interpretar(_entrada);
+        if (u is null || (Editando is null && (HayArchivos || !EsSoloDireccion(_entrada)))) return;
 
         try
         {
             // Si se está escribiendo, se espera a que termine.
             await Task.Delay(800, espera.Token);
             _estado = "Buscando datos de la página…";
+            _detalles = true;
             StateHasChanged();
 
             var datos = await Datos.ObtenerDatosAsync(u.AbsoluteUri);
@@ -176,35 +303,73 @@
         campo = auto = valor;
     }
 
+    private static string TituloDeNota(string contenido, string? archivo)
+    {
+        var linea = contenido.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? archivo ?? "Nota";
+        if (linea.Length <= 80) return linea;
+        // No se corta un emoji por la mitad.
+        var corte = char.IsHighSurrogate(linea[78]) ? 78 : 79;
+        return linea[..corte].TrimEnd() + "…";
+    }
+
     private async Task Guardar()
     {
+        if (_ocupado) return;
         _error = null;
-        var u = Interpretar(_url);
-        if (u is null)
-        {
-            _error = "Esa dirección no es válida. Ejemplo: https://learn.microsoft.com";
-            return;
-        }
-
-        var url = _url.Trim();
-        if (!url.Contains("://")) url = "https://" + url;
-
-        var titulo = _titulo.Trim();
-        if (titulo.Length == 0) titulo = u.Host.StartsWith("www.") ? u.Host[4..] : u.Host;
 
         var etiquetas = _etiquetas
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(e => e.ToLowerInvariant())
             .Distinct()
             .ToArray();
+        var titulo = _titulo.Trim();
+
+        Func<Task> guardar;
+        if (SeraNota)
+        {
+            var contenido = _entrada.Trim();
+            if (contenido.Length == 0 && !HayArchivos)
+            {
+                _error = "Escribí algo o adjuntá un archivo.";
+                return;
+            }
+            if (titulo.Length == 0)
+                titulo = TituloDeNota(contenido, _conservados.Select(a => a.Nombre).Concat(_nuevos.Select(a => a.Nombre)).FirstOrDefault());
+
+            var nota = new NuevaNota(titulo, _descripcion.Trim(), etiquetas, contenido, [.. _conservados], [.. _nuevos]);
+            guardar = () => AlGuardarNota(nota);
+        }
+        else
+        {
+            var u = Interpretar(_entrada);
+            if (u is null)
+            {
+                _error = "Esa dirección no es válida. Ejemplo: https://learn.microsoft.com";
+                return;
+            }
+
+            var url = _entrada.Trim();
+            if (!url.Contains("://")) url = "https://" + url;
+            if (titulo.Length == 0) titulo = u.Host.StartsWith("www.") ? u.Host[4..] : u.Host;
+
+            var link = new NuevoLink(url, titulo, _descripcion.Trim(), etiquetas, _imagen, _revisado, _categoria);
+            guardar = () => AlGuardar(link);
+        }
 
         _espera?.Cancel();
         _estado = null;
         _ocupado = true;
-        try { await AlGuardar(new NuevoLink(url, titulo, _descripcion.Trim(), etiquetas, _imagen, _revisado, _categoria)); }
+        try { await guardar(); }
         catch (AppException e) { _error = e.Message; }
         finally { _ocupado = false; }
     }
 
-    public void Dispose() => _espera?.Cancel();
+    public async ValueTask DisposeAsync()
+    {
+        _espera?.Cancel();
+        if (_destino is null) return;
+        try { await JS.InvokeVoidAsync("mislinks.adjuntos.desactivar", _turno, _nuevos.Select(a => a.Id).ToArray()); }
+        catch (JSException) { }
+        _destino.Dispose();
+    }
 }
