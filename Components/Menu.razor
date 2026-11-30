@@ -18,13 +18,21 @@
         }
     </ul>
 
+    <ul class="aparte">
+        <li>@Opcion(ClavePapelera, "Papelera", Papelera)</li>
+    </ul>
+
     <div class="menu-pie">@ChildContent</div>
 </nav>
 
 @code {
+    public const string ClavePapelera = "papelera";
+
     /// <summary>Cantidad de links por clave de categoría.</summary>
     [Parameter, EditorRequired] public IReadOnlyDictionary<string, int> Cuentas { get; set; } = default!;
     [Parameter] public int Total { get; set; }
+    /// <summary>Cuántos hay en la papelera.</summary>
+    [Parameter] public int Papelera { get; set; }
     /// <summary>Categoría elegida; null es "Todo".</summary>
     [Parameter] public string? Seleccion { get; set; }
     [Parameter] public EventCallback<string?> AlElegir { get; set; }
@@ -50,6 +58,7 @@
         "sociales" => "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M3 20c0-3.5 2.7-5.5 6-5.5s6 2 6 5.5M16 5a3 3 0 0 1 0 6M17.5 15c2.1.6 3.5 2.4 3.5 5",
         "videos" => "M4 5h16v14H4zM10 9l5 3-5 3z",
         "otros" => "M6 12h.01M12 12h.01M18 12h.01",
+        ClavePapelera => "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
         _ => "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"
     };
 }

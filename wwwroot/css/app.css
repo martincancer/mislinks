@@ -93,6 +93,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .cuenta { margin-left: auto; font-size: .85rem; font-variant-numeric: tabular-nums; color: var(--tenue); }
 .seccion[aria-current="page"] .cuenta { color: inherit; }
 .sin-nada:not([aria-current]) { color: var(--tenue); }
+.menu ul.aparte { margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--borde); }
 .menu-pie { display: grid; gap: .5rem; margin-top: auto; padding-top: 1rem; }
 .menu-pie button { font-size: .875rem; }
 .menu-pie .segmentado button { flex: 1; padding-inline: .3rem; }
@@ -204,6 +205,30 @@ textarea {
 
 .agregar .mas { display: none; }
 
+/* Papelera */
+.panel-papelera { display: grid; justify-items: start; gap: .6rem; margin-bottom: .9rem; }
+.interruptor { display: flex; align-items: center; gap: .7rem; padding: 0; border: 0; background: transparent; text-align: left; }
+.interruptor small { display: block; color: var(--tenue); font-size: .85rem; }
+.llave { position: relative; flex: none; width: 2.75rem; height: 1.6rem; border-radius: 999px; background: var(--borde); }
+.llave::after { content: ""; position: absolute; top: .2rem; left: .2rem; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .35); transition: transform .15s; }
+.interruptor[aria-checked="true"] .llave { background: var(--acento); }
+.interruptor[aria-checked="true"] .llave::after { transform: translateX(1.15rem); }
+.pregunta { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0; }
+.pregunta span { flex-basis: 100%; }
+.vaciar { font-size: .9rem; }
+.plazo { color: var(--peligro); font-size: .8rem; }
+.deshacer {
+  position: sticky; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 6;
+  display: flex; align-items: center; gap: .5rem; margin-top: 1rem; padding: .5rem .5rem .5rem .9rem;
+  background: var(--tinta); color: var(--fondo); border-radius: 12px; box-shadow: 0 4px 14px rgb(0 0 0 / .3);
+}
+.deshacer span { flex: 1; min-width: 0; }
+.deshacer strong, .deshacer small { display: block; }
+.deshacer strong { font-size: .9rem; }
+.deshacer small { font-size: .85rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.deshacer button { flex: none; background: transparent; color: inherit; border-color: currentColor; font-size: .875rem; }
+.deshacer .cerrar { border: 0; min-width: 2.5rem; }
+
 @media (max-width: 34rem) {
   .lista .marcas { display: none; }
   /* Botón flotante en el teléfono */
@@ -215,6 +240,8 @@ textarea {
   .agregar .rotulo { display: none; }
   .agregar[aria-expanded="true"] .mas { transform: rotate(45deg); }
   .app { padding-bottom: 6rem; }
+  /* El aviso queda fijo y deja lugar al botón flotante. */
+  .deshacer { position: fixed; left: calc(.75rem + env(safe-area-inset-left)); right: calc(5.5rem + env(safe-area-inset-right)); bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
   .barra { gap: .4rem; }
   .barra .segmentado button { padding-inline: .6rem; font-size: .875rem; }
   .filtros { flex-wrap: nowrap; overflow-x: auto; padding: 4px; margin-inline: -4px; }
@@ -237,7 +264,7 @@ textarea {
   .velo.abierto { display: block; position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .menu, .menu.abierto { transition: none; }
+  .menu, .menu.abierto, .llave::after { transition: none; }
 }
 
 #blazor-error-ui {

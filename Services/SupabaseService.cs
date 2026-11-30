@@ -73,7 +73,7 @@ public sealed class SupabaseService(HttpClient http, IConfiguration config, IJSR
         var todos = new List<Link>();
         while (true)
         {
-            var ruta = $"/rest/v1/links?select=id,url,titulo,descripcion,etiquetas,miniatura,revisado,creado,categoria&order=creado.desc,id.desc&limit={Pagina}&offset={todos.Count}";
+            var ruta = $"/rest/v1/links?select=id,url,titulo,descripcion,etiquetas,miniatura,revisado,creado,categoria,borrado&order=creado.desc,id.desc&limit={Pagina}&offset={todos.Count}";
             using var r = await AutenticadoAsync(() => Pedido(HttpMethod.Get, ruta));
             var parte = await r.Content.ReadFromJsonAsync<List<Link>>() ?? [];
             todos.AddRange(parte);
@@ -174,9 +174,56 @@ public sealed class SupabaseService(HttpClient http, IConfiguration config, IJSR
         }
     }
 
-    public async Task BorrarAsync(long id)
+    // "now" lo interpreta la base: la fecha sale del reloj del servidor.
+    public Task<Link> MoverAPapeleraAsync(long id) => ActualizarAsync(id, new { borrado = "now" });
+
+    public Task<Link> RestaurarAsync(long id) => ActualizarAsync(id, new { borrado = (string?)null });
+
+    /// <summary>
+    /// Elimina para siempre, solo lo que siga en la papelera. Devuelve lo que se eliminó.
+    /// </summary>
+    public async Task<List<Link>> EliminarAsync(IEnumerable<long> ids)
     {
-        using var r = await AutenticadoAsync(() => Pedido(HttpMethod.Delete, $"/rest/v1/links?id=eq.{id}"));
+        var eliminados = new List<Link>();
+        foreach (var grupo in ids.Chunk(100))
+        {
+            var ruta = $"/rest/v1/links?id=in.({string.Join(',', grupo)})&borrado=not.is.null&select=id,miniatura";
+            using var r = await AutenticadoAsync(() =>
+            {
+                var p = Pedido(HttpMethod.Delete, ruta);
+                p.Headers.Add("Prefer", "return=representation");
+                return p;
+            });
+            eliminados.AddRange(await r.Content.ReadFromJsonAsync<List<Link>>() ?? []);
+        }
+        return eliminados;
+    }
+
+    /// <summary>Si está activado el borrado automático a los 30 días.</summary>
+    public async Task<bool> LeerVaciadoAsync()
+    {
+        using var r = await AutenticadoAsync(() => Pedido(HttpMethod.Get, "/rest/v1/ajustes?select=vaciar_papelera"));
+        var filas = await r.Content.ReadFromJsonAsync<List<Ajustes>>();
+        return filas is [var a, ..] && a.VaciarPapelera;
+    }
+
+    public async Task GuardarVaciadoAsync(bool activado)
+    {
+        var usuario = IdUsuario();
+        using var r = await AutenticadoAsync(() =>
+        {
+            var p = Pedido(HttpMethod.Post, "/rest/v1/ajustes", new { user_id = usuario, vaciar_papelera = activado });
+            p.Headers.Add("Prefer", "resolution=merge-duplicates");
+            return p;
+        });
+    }
+
+    /// <summary>Pide a la base que elimine lo vencido y borra sus miniaturas.</summary>
+    public async Task VaciarVencidosAsync()
+    {
+        using var r = await AutenticadoAsync(() => Pedido(HttpMethod.Post, "/rest/v1/rpc/vaciar_papelera_vencida", new { }));
+        foreach (var miniatura in await r.Content.ReadFromJsonAsync<string[]>() ?? [])
+            await BorrarMiniaturaAsync(miniatura);
     }
 
     private HttpRequestMessage Pedido(HttpMethod metodo, string ruta, object? cuerpo = null)
@@ -256,6 +303,8 @@ public sealed class SupabaseService(HttpClient http, IConfiguration config, IJSR
     }
 
     private sealed record Sesion(string AccessToken, string RefreshToken, DateTimeOffset Vence);
+
+    private sealed record Ajustes([property: JsonPropertyName("vaciar_papelera")] bool VaciarPapelera);
 
     private sealed record Token(
         [property: JsonPropertyName("access_token")] string AccessToken,

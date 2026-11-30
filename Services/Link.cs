@@ -24,6 +24,8 @@ public sealed class Link
     [JsonPropertyName("miniatura")] public string Miniatura { get; set; } = "";
     [JsonPropertyName("revisado")] public bool Revisado { get; set; }
     [JsonPropertyName("creado")] public DateTimeOffset Creado { get; set; }
+    /// <summary>Cuándo se mandó a la papelera; null si no está ahí.</summary>
+    [JsonPropertyName("borrado")] public DateTimeOffset? Borrado { get; set; }
     /// <summary>Elegida a mano; vacía si es automática.</summary>
     [JsonPropertyName("categoria")] public string Categoria { get; set; } = "";
 

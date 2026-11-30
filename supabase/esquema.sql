@@ -1,4 +1,5 @@
 -- Ejecutar completo en Supabase: SQL Editor > New query > Run.
+-- En una instalación nueva, ejecutá después miniaturas.sql y papelera.sql.
 
 create table if not exists public.links (
   id        bigint generated always as identity primary key,

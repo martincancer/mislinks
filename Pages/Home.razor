@@ -22,7 +22,7 @@ else if (_estado == Estado.Afuera)
 else
 {
     <div class="disposicion">
-    <Menu Cuentas="Cuentas" Total="_links.Count" Seleccion="@_categoria" AlElegir="Elegir"
+    <Menu Cuentas="Cuentas" Total="Activos.Count()" Papelera="EnLaPapelera.Count()" Seleccion="@_categoria" AlElegir="Elegir"
           Abierto="_menuAbierto" AlCerrar="() => _menuAbierto = false">
         <div class="segmentado" role="group" aria-label="Tema">
             <button aria-pressed="@Presionado(_tema == "sistema")" @onclick='() => CambiarTema("sistema")'>Auto</button>
@@ -30,8 +30,8 @@ else
             <button aria-pressed="@Presionado(_tema == "oscuro")" @onclick='() => CambiarTema("oscuro")'>Oscuro</button>
         </div>
         <div class="exportar">
-            <button @onclick="ExportarCsv" disabled="@(_links.Count == 0)">Exportar CSV</button>
-            <button @onclick="ExportarJson" disabled="@(_links.Count == 0)">Exportar JSON</button>
+            <button @onclick="ExportarCsv" disabled="@(!Activos.Any())">Exportar CSV</button>
+            <button @onclick="ExportarJson" disabled="@(!Activos.Any())">Exportar JSON</button>
         </div>
         <button @onclick="Salir">Cerrar sesión</button>
     </Menu>
@@ -42,10 +42,13 @@ else
                     aria-expanded="@(_menuAbierto ? "true" : "false")" @onclick="() => _menuAbierto = true">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
             </button>
-            <h1>@(_categoria is null ? "Todo" : Categorias.Nombre(_categoria))</h1>
-            <button class="primario agregar" aria-label="Agregar link" @onclick="AlternarAlta" aria-expanded="@(_agregando ? "true" : "false")">
-                <span class="mas" aria-hidden="true">+</span><span class="rotulo">Agregar link</span>
-            </button>
+            <h1>@Titulo</h1>
+            @if (!VePapelera)
+            {
+                <button class="primario agregar" aria-label="Agregar link" @onclick="AlternarAlta" aria-expanded="@(_agregando ? "true" : "false")">
+                    <span class="mas" aria-hidden="true">+</span><span class="rotulo">Agregar link</span>
+                </button>
+            }
         </header>
 
         @if (_agregando)
@@ -73,6 +76,37 @@ else
             </div>
         }
 
+        @if (VePapelera)
+        {
+            <section class="panel-papelera" aria-label="Opciones de la papelera">
+                <button class="interruptor" role="switch" aria-checked="@Presionado(_vaciarAuto == true)"
+                        disabled="@(_vaciarAuto is null)" @onclick="AlternarVaciado">
+                    <span class="llave" aria-hidden="true"></span>
+                    <span>Borrar automáticamente a los 30 días<small>Se revisa cada vez que abrís la app.</small></span>
+                </button>
+                @if (_confirmarAuto)
+                {
+                    <p class="pregunta">
+                        <span>@(Vencidos == 1 ? "Hay 1 link con más de 30 días en la papelera: se elimina ahora." : $"Hay {Vencidos} links con más de 30 días en la papelera: se eliminan ahora.")</span>
+                        <button class="peligro" @onclick="() => GuardarVaciado(true)">Activar y eliminar</button>
+                        <button @onclick="() => _confirmarAuto = false">Cancelar</button>
+                    </p>
+                }
+                @if (_confirmarVaciar)
+                {
+                    <p class="pregunta">
+                        <span>@(EnLaPapelera.Count() == 1 ? "¿Eliminar para siempre 1 link?" : $"¿Eliminar para siempre {EnLaPapelera.Count()} links?")</span>
+                        <button class="peligro" @onclick="() => Eliminar(EnLaPapelera.ToList())">Sí, eliminar</button>
+                        <button @onclick="() => _confirmarVaciar = false">No</button>
+                    </p>
+                }
+                else if (EnLaPapelera.Any())
+                {
+                    <button class="peligro vaciar" @onclick="() => _confirmarVaciar = true">Vaciar papelera</button>
+                }
+            </section>
+        }
+
         @if (_error is not null)
         {
             <div class="aviso" role="alert">
@@ -87,15 +121,19 @@ else
         {
             <p class="vacio">Trayendo tus links…</p>
         }
-        else if (_links.Count == 0 && _error is null)
+        else if (VePapelera && !EnSeccion.Any())
+        {
+            <p class="vacio">La papelera está vacía.</p>
+        }
+        else if (!VePapelera && !Activos.Any() && _error is null)
         {
             <p class="vacio">Todavía no hay links. Tocá <strong>Agregar link</strong> para guardar el primero.</p>
         }
-        else if (_categoria is not null && _links.Count > 0 && !EnSeccion.Any())
+        else if (_categoria is not null && Activos.Any() && !EnSeccion.Any())
         {
-            <p class="vacio">No hay nada en @Categorias.Nombre(_categoria) todavía.</p>
+            <p class="vacio">No hay nada en @Titulo todavía.</p>
         }
-        else if (visibles.Count == 0 && _links.Count > 0)
+        else if (visibles.Count == 0 && EnSeccion.Any())
         {
             <p class="vacio">Nada coincide. Probá con otra búsqueda o sacá el filtro.</p>
         }
@@ -126,7 +164,14 @@ else
                                 <span class="texto">
                                     <span class="meta">
                                         <span class="dominio">@l.Sitio</span>
-                                        <time datetime="@l.Creado.ToString("yyyy-MM-dd")">@Fecha(l.Creado)</time>
+                                        @if (l.Borrado is { } borrado && _vaciarAuto == true)
+                                        {
+                                            <span class="plazo">@Restan(borrado)</span>
+                                        }
+                                        else
+                                        {
+                                            <time datetime="@l.Creado.ToString("yyyy-MM-dd")">@Fecha(l.Creado)</time>
+                                        }
                                     </span>
                                     <span class="titulo">@l.Titulo</span>
                                     @if (l.Descripcion.Length > 0)
@@ -145,15 +190,23 @@ else
                                 @if (_porBorrar == l.Id)
                                 {
                                     <span class="confirmar">
-                                        <button class="peligro" @onclick="() => Borrar(l)">Sí, borrar</button>
+                                        <button class="peligro" @onclick="() => Eliminar([l])">Eliminar para siempre</button>
                                         <button @onclick="() => _porBorrar = null">No</button>
                                     </span>
                                 }
                                 else if (_opciones == l.Id)
                                 {
                                     <span class="confirmar">
-                                        <button @onclick="() => AbrirEdicion(l)">Editar</button>
-                                        <button class="peligro" @onclick="() => _porBorrar = l.Id">Borrar</button>
+                                        @if (l.Borrado is null)
+                                        {
+                                            <button @onclick="() => AbrirEdicion(l)">Editar</button>
+                                            <button class="peligro" @onclick="() => Tirar(l)">Borrar</button>
+                                        }
+                                        else
+                                        {
+                                            <button @onclick="() => Restaurar(l.Id)">Restaurar</button>
+                                            <button class="peligro" @onclick="() => _porBorrar = l.Id">Eliminar</button>
+                                        }
                                         <button aria-label="Cerrar opciones" @onclick="() => _opciones = null">✕</button>
                                     </span>
                                 }
@@ -166,6 +219,15 @@ else
                     </li>
                 }
             </ul>
+        }
+
+        @if (_deshacer is { } tirado)
+        {
+            <div class="deshacer" role="status">
+                <span><strong>Fue a la papelera</strong><small>@tirado.Titulo</small></span>
+                <button @onclick="() => Restaurar(tirado.Id)">Deshacer</button>
+                <button class="cerrar" aria-label="Cerrar aviso" @onclick="() => _deshacer = null">✕</button>
+            </div>
         }
     </main>
     </div>
@@ -190,11 +252,29 @@ else
     private string? _categoria;   // null: todo
     private bool _menuAbierto;
 
+    private bool? _vaciarAuto;     // null: no se pudo leer
+    private bool _confirmarAuto;
+    private bool _confirmarVaciar;
+    private Link? _deshacer;       // el último que se mandó a la papelera
+    private const int Plazo = 30;  // días; el mismo valor que en papelera.sql
+
+    private bool VePapelera => _categoria == Menu.ClavePapelera;
+
+    private string Titulo =>
+        _categoria is null ? "Todo" : VePapelera ? "Papelera" : Categorias.Nombre(_categoria);
+
+    private IEnumerable<Link> Activos => _links.Where(l => l.Borrado is null);
+
+    // Lo último que se tiró, primero.
+    private IEnumerable<Link> EnLaPapelera => _links.Where(l => l.Borrado is not null).OrderByDescending(l => l.Borrado);
+
+    private int Vencidos => _links.Count(l => l.Borrado < DateTimeOffset.UtcNow.AddDays(-Plazo));
+
     private IEnumerable<Link> EnSeccion =>
-        _links.Where(l => _categoria is null || l.CategoriaEfectiva == _categoria);
+        VePapelera ? EnLaPapelera : Activos.Where(l => _categoria is null || l.CategoriaEfectiva == _categoria);
 
     private Dictionary<string, int> Cuentas =>
-        _links.GroupBy(l => l.CategoriaEfectiva).ToDictionary(g => g.Key, g => g.Count());
+        Activos.GroupBy(l => l.CategoriaEfectiva).ToDictionary(g => g.Key, g => g.Count());
 
     // Solo las etiquetas presentes en la sección elegida.
     private List<string> Etiquetas => EnSeccion.SelectMany(l => l.Etiquetas).Distinct().Order().ToList();
@@ -224,12 +304,26 @@ else
         var tanda = ++_tanda;
         try
         {
+            await PrepararPapelera();
             _links = await Datos.ListarAsync();
             _ = CompletarPendientes(tanda);
         }
         catch (SesionVencidaException) { Limpiar(); }
         catch (AppException e) { _error = e.Message; }
         finally { _ocupado = false; }
+    }
+
+    /// <summary>Lee la preferencia y, si está activada, elimina lo vencido antes de listar.</summary>
+    private async Task PrepararPapelera()
+    {
+        _vaciarAuto = null;
+        try
+        {
+            _vaciarAuto = await Datos.LeerVaciadoAsync();
+            if (_vaciarAuto == true) await Datos.VaciarVencidosAsync();
+        }
+        // Un fallo acá no debe impedir ver los links.
+        catch (AppException e) when (e is not SesionVencidaException) { }
     }
 
     private async Task AlternarAlta()
@@ -247,6 +341,10 @@ else
         _editando = null;
         _opciones = null;
         _porBorrar = null;
+        _confirmarAuto = false;
+        _confirmarVaciar = false;
+        _deshacer = null;
+        if (VePapelera) _agregando = false;
         await JS.InvokeVoidAsync("mislinks.arriba");
     }
 
@@ -301,7 +399,7 @@ else
             Reemplazar(cambiado);
             if (anterior != cambiado.Miniatura) await Datos.BorrarMiniaturaAsync(anterior);
             _editando = null;
-            if (_etiqueta is not null && !Etiquetas.Contains(_etiqueta)) _etiqueta = null;
+            RevisarEtiqueta();
             if (!cambiado.Revisado) _ = CompletarPendientes(_tanda);
         }
         catch (SesionVencidaException) { Limpiar(); }
@@ -329,7 +427,7 @@ else
         {
             while (tanda == _tanda)
             {
-                var l = _links.FirstOrDefault(x => !x.Revisado && x.Id != _editando && !intentados.Contains(x.Id));
+                var l = _links.FirstOrDefault(x => x.Borrado is null && !x.Revisado && x.Id != _editando && !intentados.Contains(x.Id));
                 if (l is null) break;
                 intentados.Add(l.Id);
 
@@ -374,20 +472,89 @@ else
         if (tanda != _tanda && _estado == Estado.Adentro && !_ocupado) await CompletarPendientes(_tanda);
     }
 
-    private async Task Borrar(Link l)
+    private async Task Tirar(Link l)
     {
-        _porBorrar = null;
         _opciones = null;
         _error = null;
         try
         {
-            await Datos.BorrarAsync(l.Id);
-            _links.RemoveAll(x => x.Id == l.Id);
-            await Datos.BorrarMiniaturaAsync(l.Miniatura);
-            if (_etiqueta is not null && !Etiquetas.Contains(_etiqueta)) _etiqueta = null;
+            var tirado = await Datos.MoverAPapeleraAsync(l.Id);
+            Reemplazar(tirado);
+            _deshacer = tirado;
+            RevisarEtiqueta();
         }
         catch (SesionVencidaException) { Limpiar(); }
         catch (AppException e) { _error = e.Message; }
+    }
+
+    private async Task Restaurar(long id)
+    {
+        _opciones = null;
+        _porBorrar = null;
+        _deshacer = null;
+        _error = null;
+        try
+        {
+            var vuelto = await Datos.RestaurarAsync(id);
+            Reemplazar(vuelto);
+            RevisarEtiqueta();
+            if (!vuelto.Revisado) _ = CompletarPendientes(_tanda);
+        }
+        catch (SesionVencidaException) { Limpiar(); }
+        catch (AppException e) { _error = e.Message; }
+    }
+
+    private async Task Eliminar(List<Link> cuales)
+    {
+        _opciones = null;
+        _porBorrar = null;
+        _confirmarVaciar = false;
+        _error = null;
+        try
+        {
+            var eliminados = await Datos.EliminarAsync(cuales.Select(l => l.Id));
+            var ids = eliminados.Select(l => l.Id).ToHashSet();
+            _links.RemoveAll(l => ids.Contains(l.Id));
+            RevisarEtiqueta();
+            foreach (var l in eliminados) await Datos.BorrarMiniaturaAsync(l.Miniatura);
+            // Si faltó alguno, cambió en otro equipo: se vuelve a leer la lista.
+            if (eliminados.Count < cuales.Count) await Cargar();
+        }
+        catch (SesionVencidaException) { Limpiar(); }
+        catch (AppException e) { _error = e.Message; }
+    }
+
+    private async Task AlternarVaciado()
+    {
+        if (_vaciarAuto is not { } activado) return;
+        // Si al activarlo se va a eliminar algo en el momento, primero se pregunta.
+        if (!activado && Vencidos > 0) _confirmarAuto = true;
+        else await GuardarVaciado(!activado);
+    }
+
+    private async Task GuardarVaciado(bool activado)
+    {
+        _confirmarAuto = false;
+        _error = null;
+        try
+        {
+            await Datos.GuardarVaciadoAsync(activado);
+            _vaciarAuto = activado;
+            if (activado && Vencidos > 0) await Cargar();
+        }
+        catch (SesionVencidaException) { Limpiar(); }
+        catch (AppException e) { _error = e.Message; }
+    }
+
+    private void RevisarEtiqueta()
+    {
+        if (_etiqueta is not null && !Etiquetas.Contains(_etiqueta)) _etiqueta = null;
+    }
+
+    private static string Restan(DateTimeOffset borrado)
+    {
+        var dias = (int)Math.Ceiling(Plazo - (DateTimeOffset.UtcNow - borrado).TotalDays);
+        return dias <= 0 ? "Se elimina al reabrir" : dias == 1 ? "Queda 1 día" : $"Quedan {dias} días";
     }
 
     private static string Fecha(DateTimeOffset creado)
@@ -414,6 +581,10 @@ else
         _etiqueta = null;
         _categoria = null;
         _menuAbierto = false;
+        _deshacer = null;
+        _vaciarAuto = null;
+        _confirmarAuto = false;
+        _confirmarVaciar = false;
         _agregando = false;
         _estado = Estado.Afuera;
     }
@@ -448,7 +619,7 @@ else
 
     private async Task ExportarJson()
     {
-        var json = JsonSerializer.Serialize(_links, new JsonSerializerOptions
+        var json = JsonSerializer.Serialize(Activos, new JsonSerializerOptions
         {
             WriteIndented = true,
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
@@ -466,7 +637,7 @@ else
         }
 
         var csv = new StringBuilder("﻿Titulo;Url;Categoria;Descripcion;Etiquetas;Creado\r\n");
-        foreach (var l in _links)
+        foreach (var l in Activos)
             csv.Append(string.Join(';',
                 Celda(l.Titulo), Celda(l.Url), Celda(Categorias.Nombre(l.CategoriaEfectiva)), Celda(l.Descripcion), Celda(string.Join(", ", l.Etiquetas)),
                 Celda(l.Creado.ToLocalTime().ToString("yyyy-MM-dd HH:mm")))).Append("\r\n");

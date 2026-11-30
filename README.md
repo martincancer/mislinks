@@ -5,7 +5,8 @@ Guardá links y miralos desde Windows y iPhone. Blazor WebAssembly (PWA) + Supab
 ## 1. Supabase (datos y login)
 
 1. Creá un proyecto en <https://supabase.com> (plan Free).
-2. En **SQL Editor**, ejecutá completo `supabase/esquema.sql`.
+2. En **SQL Editor**, ejecutá completos, en este orden: `supabase/esquema.sql`,
+   `supabase/miniaturas.sql` y `supabase/papelera.sql`.
 3. En **Authentication > Users > Add user**, creá tu usuario (marcá *Auto Confirm User*).
 4. En la configuración de **Authentication**, desactivá **Allow new users to sign up**.
 5. Copiá la **Project URL** y la clave **publishable** (o la `anon`) a `wwwroot/appsettings.json`.
@@ -78,6 +79,15 @@ para mandar el título de la página, sumá un campo `p_titulo`.
 2. Publicá la app.
 
 Cada link recibe una categoría según su dirección (reglas en `Services/Categorias.cs`). Al editarlo podés elegir otra.
+
+## Papelera
+
+1. Ejecutá `supabase/papelera.sql` en SQL Editor.
+2. Publicá la app.
+
+**Borrar** manda el link a la papelera, donde se puede restaurar o eliminar para siempre.
+El borrado automático a los 30 días viene desactivado; se activa desde la papelera,
+vale para todos tus equipos y se ejecuta al abrir la app.
 
 ## Para tener en cuenta
 
