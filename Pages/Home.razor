@@ -71,13 +71,42 @@ else
 
             @if (Etiquetas.Count > 0)
             {
+                var ranking = RankingEtiquetas();
+                var muchas = ranking.Count > MaxEtiquetas;
                 <div class="filtros" role="group" aria-label="Filtrar por etiqueta">
-                    @foreach (var e in Etiquetas)
+                    @if (muchas)
+                    {
+                        <button class="etiqueta todas" aria-expanded="@Presionado(_panelEtiquetas)" aria-controls="panel-etiquetas"
+                                @onclick="AlternarPanelEtiquetas">Etiquetas · @ranking.Count</button>
+                    }
+                    @foreach (var e in Destacadas(ranking))
                     {
                         <button class="etiqueta" aria-pressed="@Presionado(_etiqueta == e)"
-                                @onclick="() => _etiqueta = _etiqueta == e ? null : e">@e</button>
+                                @onclick="() => ElegirEtiqueta(e)">@e</button>
                     }
                 </div>
+                @if (muchas && _panelEtiquetas)
+                {
+                    var coinciden = ranking.Where(x => Coincide(x.Nombre, _buscaEtiqueta)).ToList();
+                    <section id="panel-etiquetas" class="panel-etiquetas" aria-label="Todas las etiquetas">
+                        <input type="search" aria-label="Buscar etiqueta" placeholder="Buscar etiqueta"
+                               @bind="_buscaEtiqueta" @bind:event="oninput" />
+                        @if (coinciden.Count == 0)
+                        {
+                            <p class="estado">Ninguna etiqueta coincide.</p>
+                        }
+                        else
+                        {
+                            <div class="todas-etiquetas">
+                                @foreach (var (nombre, cuenta) in coinciden)
+                                {
+                                    <button class="etiqueta" aria-pressed="@Presionado(_etiqueta == nombre)"
+                                            @onclick="() => ElegirEtiqueta(nombre)">@nombre <span class="n">@cuenta</span></button>
+                                }
+                            </div>
+                        }
+                    </section>
+                }
             }
 
             @if (VePapelera)
@@ -255,6 +284,10 @@ else
     private DateTimeOffset _firmadas;
     private const int Plazo = 30;  // días; el mismo valor que en papelera.sql
 
+    private const int MaxEtiquetas = 8;   // las más usadas que quedan a la vista
+    private bool _panelEtiquetas;
+    private string _buscaEtiqueta = "";
+
     private bool _cargada;         // la lista se leyó al menos una vez
     private bool _actualizando;    // se está buscando lo nuevo sin tapar la lista
     private bool _repetir;         // se volvió a pedir mientras tanto
@@ -289,6 +322,40 @@ else
 
     // Solo las etiquetas presentes en la sección elegida.
     private List<string> Etiquetas => EnSeccion.SelectMany(l => l.Etiquetas).Distinct().Order().ToList();
+
+    /// <summary>Las etiquetas de la sección con su cantidad de links, las más usadas primero.</summary>
+    private List<(string Nombre, int Cuenta)> RankingEtiquetas() =>
+        EnSeccion.SelectMany(l => l.Etiquetas.Distinct())
+            .GroupBy(e => e)
+            .Select(g => (Nombre: g.Key, Cuenta: g.Count()))
+            .OrderByDescending(x => x.Cuenta)
+            .ThenBy(x => x.Nombre, StringComparer.InvariantCultureIgnoreCase)
+            .ToList();
+
+    /// <summary>Las más usadas; la elegida se ve siempre, aunque no esté entre ellas.</summary>
+    private List<string> Destacadas(List<(string Nombre, int Cuenta)> ranking)
+    {
+        var nombres = ranking.Take(MaxEtiquetas).Select(x => x.Nombre).ToList();
+        if (_etiqueta is not null && !nombres.Contains(_etiqueta)) nombres.Insert(0, _etiqueta);
+        return nombres;
+    }
+
+    private static bool Coincide(string etiqueta, string busqueda) =>
+        CultureInfo.InvariantCulture.CompareInfo.IndexOf(etiqueta, busqueda.Trim(),
+            CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
+
+    private void AlternarPanelEtiquetas()
+    {
+        _panelEtiquetas = !_panelEtiquetas;
+        _buscaEtiqueta = "";
+    }
+
+    private void ElegirEtiqueta(string etiqueta)
+    {
+        _etiqueta = _etiqueta == etiqueta ? null : etiqueta;
+        _panelEtiquetas = false;
+        _buscaEtiqueta = "";
+    }
 
     private static string Presionado(bool si) => si ? "true" : "false";
 
@@ -474,6 +541,8 @@ else
         _categoria = categoria;
         _menuAbierto = false;
         _etiqueta = null;
+        _panelEtiquetas = false;
+        _buscaEtiqueta = "";
         _editando = null;
         _opciones = null;
         _porBorrar = null;
@@ -862,6 +931,8 @@ else
         _links = [];
         _busqueda = "";
         _etiqueta = null;
+        _panelEtiquetas = false;
+        _buscaEtiqueta = "";
         _categoria = null;
         _menuAbierto = false;
         _deshacer = null;

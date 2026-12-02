@@ -142,6 +142,13 @@ form > button { margin-top: 1rem; }
 
 .filtros { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .9rem; }
 .etiqueta { min-height: 2rem; padding: .15rem .7rem; border-radius: 999px; font-size: .9rem; background: transparent; }
+.etiqueta.todas { font-weight: 700; border-style: dashed; }
+.etiqueta.todas[aria-expanded="true"] { background: var(--tinta); border-style: solid; color: var(--fondo); }
+.etiqueta .n { margin-left: .25rem; font-size: .8rem; color: var(--tenue); font-variant-numeric: tabular-nums; }
+.etiqueta[aria-pressed="true"] .n { color: inherit; }
+.panel-etiquetas { display: grid; gap: .6rem; margin: -.3rem 0 .9rem; padding: .75rem; background: var(--superficie); border: 1px solid var(--borde); border-radius: 12px; }
+.panel-etiquetas .estado { margin: 0; }
+.todas-etiquetas { display: flex; flex-wrap: wrap; gap: .4rem; max-height: 13rem; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
 .etiqueta[aria-pressed="true"] { background: var(--marca); border-color: var(--marca); color: var(--sobre-marca); font-weight: 700; }
 
 .aviso { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; color: var(--peligro); margin: .75rem 0; overflow-wrap: anywhere; }

@@ -117,6 +117,11 @@ La app busca lo nuevo sola cuando volvés a ella o a su ventana, y también con 
 No cierra lo que estés escribiendo ni cambia la sección, la búsqueda o el filtro.
 Mientras queda abierta y a la vista no consulta por su cuenta.
 
+## Etiquetas
+
+Arriba de la lista se ven las 8 etiquetas con más links de la sección. Si hay más, aparece **Etiquetas · N**:
+abre un panel con todas (con su cantidad) y un buscador. La etiqueta elegida queda siempre a la vista.
+
 ## Para tener en cuenta
 
 - El plan Free de Supabase pausa proyectos con poca actividad en una semana. Se reactivan desde el panel.
