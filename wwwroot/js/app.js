@@ -196,6 +196,25 @@ mislinks.adjuntos = (() => {
   };
 })();
 
+// Avisa a la app cuando se vuelve a ella, para que busque lo nuevo.
+mislinks.alVolver = (() => {
+  let destino = null, ultimo = 0;
+  const avisar = () => {
+    // Al volver suelen dispararse varios eventos juntos: alcanza con un aviso.
+    if (!destino || document.visibilityState !== 'visible' || Date.now() - ultimo < 3000) return;
+    ultimo = Date.now();
+    destino.invokeMethodAsync('AlVolver');
+  };
+  document.addEventListener('visibilitychange', avisar);
+  window.addEventListener('focus', avisar);
+  window.addEventListener('pageshow', e => { if (e.persisted) avisar(); });
+  window.addEventListener('online', () => { ultimo = 0; avisar(); });
+  return {
+    activar(d) { destino = d; },
+    desactivar() { destino = null; }
+  };
+})();
+
 mislinks.aplicarPaleta(mislinks.leer('mislinks.paleta'));
 mislinks.aplicarTema(mislinks.leer('mislinks.tema'));
 matchMedia('(prefers-color-scheme: dark)')

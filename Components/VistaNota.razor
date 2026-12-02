@@ -78,10 +78,21 @@
     private bool _copiado;
     private string? _error;
 
-    protected override Task OnInitializedAsync() => Firmar();
+    private string _pedidos = "";            // los archivos por los que se preguntó
+    private DateTimeOffset _firmadas;
+
+    // Se vuelve a pedir si la nota cambió en otro equipo o si las direcciones (duran 1 h) están por vencer.
+    protected override Task OnParametersSetAsync() =>
+        Rutas != _pedidos || DateTimeOffset.UtcNow - _firmadas > TimeSpan.FromMinutes(50)
+            ? Firmar()
+            : Task.CompletedTask;
+
+    private string Rutas => string.Join('|', Nota.Adjuntos.Select(a => a.Ruta));
 
     private async Task Firmar()
     {
+        _pedidos = Rutas;
+        _firmadas = DateTimeOffset.UtcNow;
         if (Nota.Adjuntos.Length == 0) return;
         _cargando = true;
         _error = null;

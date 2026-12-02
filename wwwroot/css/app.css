@@ -87,6 +87,12 @@ button:disabled { opacity: .5; cursor: default; }
 .app { width: 100%; max-width: 62rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
 header { display: flex; align-items: center; gap: .75rem; margin-bottom: 1.25rem; }
 header .agregar { margin-left: auto; }
+.actualizar { display: grid; place-items: center; flex: none; width: 2.75rem; min-height: 2.75rem; padding: 0; margin-left: auto; }
+.actualizar svg { width: 1.35rem; height: 1.35rem; }
+header .actualizar + .agregar { margin-left: 0; }
+.actualizar[aria-busy="true"] { opacity: 1; cursor: progress; }
+.actualizar[aria-busy="true"] svg { animation: girar .8s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Menú lateral */
@@ -325,6 +331,9 @@ form > button.desplegar { justify-self: start; margin-top: .25rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .menu, .menu.abierto, .llave::after { transition: none; }
+  /* Sin giro: se atenúa mientras busca. */
+  .actualizar[aria-busy="true"] { opacity: .5; }
+  .actualizar[aria-busy="true"] svg { animation: none; }
 }
 
 #blazor-error-ui {

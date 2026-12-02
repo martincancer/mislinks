@@ -3,6 +3,7 @@
 @using System.Text.Json
 @inject SupabaseService Datos
 @inject IJSRuntime JS
+@implements IAsyncDisposable
 
 @if (_estado == Estado.Cargando)
 {
@@ -32,6 +33,13 @@ else
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
             </button>
             <h1>@Titulo</h1>
+            @if (!VeAjustes)
+            {
+                <button class="actualizar" aria-label="Actualizar" title="Actualizar" aria-busy="@Presionado(_actualizando)"
+                        disabled="@(_actualizando || _ocupado)" @onclick="() => Actualizar(pedida: true)">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M19 3v4.5h-4.5" /></svg>
+                </button>
+            }
             @if (!VePapelera && !VeAjustes)
             {
                 <button class="primario agregar" aria-label="Agregar" @onclick="AlternarAlta" aria-expanded="@(_agregando ? "true" : "false")">
@@ -78,7 +86,7 @@ else
                     <button class="interruptor" role="switch" aria-checked="@Presionado(_vaciarAuto == true)"
                             disabled="@(_vaciarAuto is null)" @onclick="AlternarVaciado">
                         <span class="llave" aria-hidden="true"></span>
-                        <span>Borrar automáticamente a los 30 días<small>Se revisa cada vez que abrís la app.</small></span>
+                        <span>Borrar automáticamente a los 30 días<small>Se revisa al abrir o actualizar la app.</small></span>
                     </button>
                     @if (_confirmarAuto)
                     {
@@ -107,7 +115,7 @@ else
             {
                 <div class="aviso" role="alert">
                     <span>@_error</span>
-                    <button @onclick="Cargar">Reintentar</button>
+                    <button @onclick="Reintentar">Reintentar</button>
                 </div>
             }
 
@@ -146,7 +154,7 @@ else
                             @if (_editando == l.Id)
                             {
                                 <FormularioLink Editando="l" AlGuardar="n => Editar(l, n)" AlGuardarNota="n => EditarNota(l, n)"
-                                                AlCancelar="() => _editando = null" />
+                                                AlCancelar="CancelarEdicion" />
                             }
                             else if (_abierta == l.Id)
                             {
@@ -247,6 +255,14 @@ else
     private DateTimeOffset _firmadas;
     private const int Plazo = 30;  // días; el mismo valor que en papelera.sql
 
+    private bool _cargada;         // la lista se leyó al menos una vez
+    private bool _actualizando;    // se está buscando lo nuevo sin tapar la lista
+    private bool _repetir;         // se volvió a pedir mientras tanto
+    private bool _retenido;        // lo que se edita quedó como estaba al actualizar
+    private bool _errorDeCarga;    // el aviso visible es por no haber podido leer la lista
+    private int _cambios;          // sube con cada modificación hecha en este equipo
+    private DotNetObjectReference<Home>? _destino;
+
     private bool VePapelera => _categoria == Menu.ClavePapelera;
 
     private bool VeNotas => _categoria == Menu.ClaveNotas;
@@ -284,6 +300,9 @@ else
         _tema = await JS.InvokeAsync<string?>("mislinks.leer", "mislinks.tema") ?? "sistema";
         _paleta = await JS.InvokeAsync<string?>("mislinks.leer", "mislinks.paleta") ?? "resaltador";
 
+        _destino = DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("mislinks.alVolver.activar", _destino);
+
         if (!Datos.Configurado) _estado = Estado.SinConfigurar;
         else if (await Datos.RestaurarSesionAsync()) await Cargar();
         else _estado = Estado.Afuera;
@@ -296,31 +315,151 @@ else
         _estado = Estado.Adentro;
         _ocupado = true;
         _error = null;
+        _vaciarAuto = null;
         StateHasChanged();
         var tanda = ++_tanda;
         try
         {
             await PrepararPapelera();
             _links = await Datos.ListarAsync();
+            _cargada = true;
             await FirmarMinis();
             _ = CompletarPendientes(tanda);
         }
         catch (SesionVencidaException) { Limpiar(); }
-        catch (AppException e) { _error = e.Message; }
+        catch (AppException e) { _error = e.Message; _errorDeCarga = true; }
         finally { _ocupado = false; }
     }
 
     /// <summary>Lee la preferencia y, si está activada, elimina lo vencido antes de listar.</summary>
     private async Task PrepararPapelera()
     {
-        _vaciarAuto = null;
         try
         {
-            _vaciarAuto = await Datos.LeerVaciadoAsync();
-            if (_vaciarAuto == true) await Datos.VaciarVencidosAsync();
+            var cambios = _cambios;
+            var activado = await Datos.LeerVaciadoAsync();
+            // Si mientras tanto se tocó el interruptor, vale lo elegido acá.
+            if (cambios == _cambios) _vaciarAuto = activado;
+            if (activado) await Datos.VaciarVencidosAsync();
         }
         // Un fallo acá no debe impedir ver los links.
         catch (AppException e) when (e is not SesionVencidaException) { }
+    }
+
+    /// <summary>Se volvió a la app o a su ventana (lo avisa app.js).</summary>
+    [JSInvokable]
+    public async Task AlVolver()
+    {
+        await Actualizar(pedida: false);
+        StateHasChanged();
+    }
+
+    private Task Reintentar()
+    {
+        if (!_cargada) return Cargar();
+        _error = null;
+        return Actualizar(pedida: true);
+    }
+
+    /// <summary>
+    /// Busca lo nuevo sin tapar la lista ni cerrar lo que esté abierto.
+    /// Solo avisa si falla cuando se pidió con el botón.
+    /// </summary>
+    private async Task Actualizar(bool pedida)
+    {
+        if (_estado != Estado.Adentro || _ocupado) return;
+        if (_actualizando) { _repetir = true; return; }
+        _actualizando = true;
+        StateHasChanged();
+        // Con el botón, el giro dura lo suficiente para verse.
+        var minimo = pedida ? Task.Delay(600) : Task.CompletedTask;
+        var tanda = _tanda;
+        var fallos = 0;
+        try
+        {
+            for (var vuelta = 0; vuelta < 5 && tanda == _tanda; vuelta++)
+            {
+                _repetir = false;
+                var cambios = _cambios;
+                try
+                {
+                    var nuevos = await Leer().WaitAsync(TimeSpan.FromSeconds(30));
+                    // Se salió o se recargó todo mientras tanto.
+                    if (tanda != _tanda) break;
+                    // Algo cambió acá durante la lectura: lo leído puede estar viejo.
+                    if (cambios != _cambios) continue;
+
+                    Incorporar(nuevos);
+                    _cargada = true;
+                    if (pedida || _errorDeCarga) _error = null;
+                    _errorDeCarga = false;
+                    await FirmarMinis();
+                    StateHasChanged();
+                    _ = CompletarPendientes(_tanda);
+                    if (!_repetir) break;
+                }
+                catch (Exception e) when (e is TimeoutException or JsonException or AppException and not SesionVencidaException)
+                {
+                    // Al volver al teléfono la conexión puede tardar un momento: se prueba una vez más.
+                    if (++fallos < 2) { await Task.Delay(1500); continue; }
+                    if (pedida && tanda == _tanda)
+                    {
+                        _error = "No se pudo actualizar. Revisá la conexión.";
+                        _errorDeCarga = true;
+                    }
+                    break;
+                }
+            }
+        }
+        catch (SesionVencidaException) { Limpiar(); }
+        finally
+        {
+            await minimo;
+            _actualizando = false;
+        }
+
+        async Task<List<Link>> Leer()
+        {
+            await PrepararPapelera();
+            return await Datos.ListarAsync();
+        }
+    }
+
+    /// <summary>Reemplaza la lista cuidando lo que está abierto en pantalla.</summary>
+    private void Incorporar(List<Link> nuevos)
+    {
+        // Lo que se está editando queda tal cual, así no se pierde lo escrito.
+        if (_editando is { } id && _links.Find(l => l.Id == id) is { } enEdicion)
+        {
+            var i = nuevos.FindIndex(l => l.Id == id);
+            if (i >= 0) nuevos[i] = enEdicion;
+            else
+            {
+                var antes = nuevos.FindIndex(l => l.Creado <= enEdicion.Creado);
+                nuevos.Insert(antes < 0 ? nuevos.Count : antes, enEdicion);
+            }
+            _retenido = true;
+        }
+
+        var papeleraAntes = EnLaPapelera.Select(l => l.Id).ToHashSet();
+        var vencidosAntes = Vencidos;
+        _links = nuevos;
+
+        // Una confirmación abierta no puede pasar a abarcar otra cosa.
+        if (!papeleraAntes.SetEquals(EnLaPapelera.Select(l => l.Id))) _confirmarVaciar = false;
+        if (vencidosAntes != Vencidos) _confirmarAuto = false;
+        if (_abierta is { } abierta && !Activos.Concat(EnLaPapelera).Any(l => l.Id == abierta && (l.Borrado is not null) == VePapelera))
+            _abierta = null;
+        if (_deshacer is { } tirado && !EnLaPapelera.Any(l => l.Id == tirado.Id)) _deshacer = null;
+        RevisarEtiqueta();
+    }
+
+    private async Task CancelarEdicion()
+    {
+        _editando = null;
+        if (!_retenido) return;
+        _retenido = false;
+        await Actualizar(pedida: false);
     }
 
     private async Task AlternarAlta()
@@ -353,16 +492,17 @@ else
     /// <summary>Las miniaturas de las notas son privadas: se piden direcciones temporales.</summary>
     private async Task FirmarMinis()
     {
-        // Duran un día; se renuevan a la mitad.
-        if (DateTimeOffset.UtcNow - _firmadas > TimeSpan.FromHours(12)) _minis.Clear();
-        var faltan = _links.Select(RutaMini).Where(r => r.Length > 0 && !_minis.ContainsKey(r)).Distinct().ToList();
+        // Duran un día; se renuevan a la mitad. Las anteriores se mantienen hasta tener las nuevas.
+        var renovar = DateTimeOffset.UtcNow - _firmadas > TimeSpan.FromHours(12);
+        var faltan = _links.Select(RutaMini).Where(r => r.Length > 0 && (renovar || !_minis.ContainsKey(r))).Distinct().ToList();
         if (faltan.Count == 0) return;
-        if (_minis.Count == 0) _firmadas = DateTimeOffset.UtcNow;
+        var inicio = DateTimeOffset.UtcNow;
         try
         {
             foreach (var grupo in faltan.Chunk(100))
                 foreach (var (ruta, direccion) in await Datos.FirmarAsync(grupo, 86400))
                     _minis[ruta] = direccion;
+            if (renovar) _firmadas = inicio;
         }
         // Sin miniaturas la app funciona igual.
         catch (AppException e) when (e is not SesionVencidaException) { }
@@ -456,7 +596,7 @@ else
         try
         {
             var nota = await Datos.AgregarNotaAsync(nueva);
-            _links.Insert(0, nota);
+            PonerPrimero(nota);
             _agregando = false;
             _busqueda = "";
             _etiqueta = null;
@@ -486,7 +626,7 @@ else
         {
             var miniatura = string.IsNullOrEmpty(nuevo.Imagen) ? "" : await Datos.CrearMiniaturaAsync(nuevo.Imagen);
             var link = await Datos.AgregarAsync(nuevo, miniatura);
-            _links.Insert(0, link);
+            PonerPrimero(link);
             _agregando = false;
             _busqueda = "";
             _etiqueta = null;
@@ -525,8 +665,17 @@ else
         StateHasChanged();
     }
 
+    private void PonerPrimero(Link nuevo)
+    {
+        _cambios++;
+        // Una actualización pudo haberlo traído antes: no tiene que quedar repetido.
+        _links.RemoveAll(x => x.Id == nuevo.Id);
+        _links.Insert(0, nuevo);
+    }
+
     private void Reemplazar(Link nuevo)
     {
+        _cambios++;
         var i = _links.FindIndex(x => x.Id == nuevo.Id);
         if (i >= 0) _links[i] = nuevo;
     }
@@ -562,12 +711,19 @@ else
                 if (miniatura.Length == 0 && !string.IsNullOrEmpty(datos?.Imagen))
                     miniatura = await Datos.CrearMiniaturaAsync(datos.Imagen);
 
-                // Mientras tanto pudo editarse, borrarse o cerrarse la sesión.
-                if (tanda != _tanda || !_links.Contains(l) || _editando == l.Id)
+                // Mientras tanto pudo editarse, borrarse, actualizarse la lista o cerrarse la sesión.
+                var actual = tanda == _tanda ? _links.Find(x => x.Id == l.Id) : null;
+                if (actual is null || actual.Borrado is not null || actual.Revisado || actual.Url != l.Url || _editando == l.Id)
                 {
                     if (miniatura != l.Miniatura) await Datos.BorrarMiniaturaAsync(miniatura);
                     continue;
                 }
+                if (actual.Miniatura.Length > 0 && actual.Miniatura != miniatura)
+                {
+                    if (miniatura != l.Miniatura) await Datos.BorrarMiniaturaAsync(miniatura);
+                    miniatura = actual.Miniatura;
+                }
+                l = actual;
 
                 var sinTitulo = l.SinTitulo;
                 var cambiado = await Datos.ActualizarAsync(l.Id, new
@@ -635,6 +791,7 @@ else
         {
             var eliminados = await Datos.EliminarAsync(cuales.Select(l => l.Id));
             var ids = eliminados.Select(l => l.Id).ToHashSet();
+            _cambios++;
             _links.RemoveAll(l => ids.Contains(l.Id));
             RevisarEtiqueta();
             foreach (var l in eliminados) await Datos.BorrarArchivosAsync(l);
@@ -659,7 +816,9 @@ else
         _error = null;
         try
         {
+            _cambios++;
             await Datos.GuardarVaciadoAsync(activado);
+            _cambios++;
             _vaciarAuto = activado;
             if (activado && Vencidos > 0) await Cargar();
         }
@@ -675,7 +834,7 @@ else
     private static string Restan(DateTimeOffset borrado)
     {
         var dias = (int)Math.Ceiling(Plazo - (DateTimeOffset.UtcNow - borrado).TotalDays);
-        return dias <= 0 ? "Se elimina al reabrir" : dias == 1 ? "Queda 1 día" : $"Quedan {dias} días";
+        return dias <= 0 ? "Se elimina al actualizar" : dias == 1 ? "Queda 1 día" : $"Quedan {dias} días";
     }
 
     private static string Fecha(DateTimeOffset creado)
@@ -699,6 +858,7 @@ else
         _opciones = null;
         _abierta = null;
         _minis.Clear();
+        _firmadas = default;
         _links = [];
         _busqueda = "";
         _etiqueta = null;
@@ -709,7 +869,18 @@ else
         _confirmarAuto = false;
         _confirmarVaciar = false;
         _agregando = false;
+        _cargada = false;
+        _retenido = false;
+        _error = null;
         _estado = Estado.Afuera;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_destino is null) return;
+        try { await JS.InvokeVoidAsync("mislinks.alVolver.desactivar"); }
+        catch (JSDisconnectedException) { }
+        _destino.Dispose();
     }
 
     private List<Link> Visibles()

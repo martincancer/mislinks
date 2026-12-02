@@ -87,7 +87,7 @@ Cada link recibe una categoría según su dirección (reglas en `Services/Catego
 
 **Borrar** manda el link a la papelera, donde se puede restaurar o eliminar para siempre.
 El borrado automático a los 30 días viene desactivado; se activa desde la papelera,
-vale para todos tus equipos y se ejecuta al abrir la app.
+vale para todos tus equipos y se ejecuta al abrir o actualizar la app.
 
 ## Notas
 
@@ -110,6 +110,12 @@ La app no puede cambiar su propio ícono. Para usar otro:
    Sin ese cambio de dirección, los navegadores siguen mostrando el ícono guardado.
 3. Publicá. En el iPhone, quitá la app de la pantalla de inicio y agregala de nuevo (pide iniciar sesión otra vez).
    En Windows, desinstalala e instalala otra vez.
+
+## Actualizar
+
+La app busca lo nuevo sola cuando volvés a ella o a su ventana, y también con el botón **Actualizar** (la flecha circular).
+No cierra lo que estés escribiendo ni cambia la sección, la búsqueda o el filtro.
+Mientras queda abierta y a la vista no consulta por su cuenta.
 
 ## Para tener en cuenta
 

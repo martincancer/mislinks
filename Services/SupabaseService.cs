@@ -397,7 +397,13 @@ public sealed class SupabaseService(HttpClient http, IConfiguration config, IJSR
         return r;
     }
 
-    private async Task RenovarAsync()
+    private Task? _renovacion;
+
+    // Si varios pedidos encuentran la sesión vencida a la vez, se renueva una sola vez.
+    private Task RenovarAsync() =>
+        _renovacion is { IsCompleted: false } ? _renovacion : _renovacion = RenovarUnaVezAsync();
+
+    private async Task RenovarUnaVezAsync()
     {
         // Otra pestaña pudo haber renovado la sesión: se toma la guardada.
         if (!await RestaurarSesionAsync() || _sesion is null) throw new SesionVencidaException();
