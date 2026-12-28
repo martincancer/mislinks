@@ -11,6 +11,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.16" PrivateAssets="all" />
+    <PackageReference Include="Flare.Blazor" Version="0.73.8" />
+    <PackageReference Include="Flare.Theme.LiquidGlass" Version="0.73.8" />
   </ItemGroup>
 
   <ItemGroup>

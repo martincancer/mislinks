@@ -3,6 +3,7 @@
 @using System.Text.Json
 @inject SupabaseService Datos
 @inject IJSRuntime JS
+@inject AparienciaFlare Apariencia
 @implements IAsyncDisposable
 
 @if (_estado == Estado.Cargando)
@@ -35,16 +36,16 @@ else
             <h1>@Titulo</h1>
             @if (!VeAjustes)
             {
-                <button class="actualizar" aria-label="Actualizar" title="Actualizar" aria-busy="@Presionado(_actualizando)"
-                        disabled="@(_actualizando || _ocupado)" @onclick="() => Actualizar(pedida: true)">
+                <FlareButton Class="actualizar" Variant="ButtonVariant.Tonal" aria-label="Actualizar" title="Actualizar" aria-busy="@Presionado(_actualizando)"
+                             Disabled="@(_actualizando || _ocupado)" OnClick="() => Actualizar(pedida: true)">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M19 3v4.5h-4.5" /></svg>
-                </button>
+                </FlareButton>
             }
             @if (!VePapelera && !VeAjustes)
             {
-                <button class="primario agregar" aria-label="Agregar" @onclick="AlternarAlta" aria-expanded="@(_agregando ? "true" : "false")">
+                <FlareButton Class="agregar" Variant="ButtonVariant.Filled" aria-label="Agregar" OnClick="AlternarAlta" aria-expanded="@(_agregando ? "true" : "false")">
                     <span class="mas" aria-hidden="true">+</span><span class="rotulo">Agregar</span>
-                </button>
+                </FlareButton>
             }
         </header>
 
@@ -64,11 +65,15 @@ else
             }
 
             <div class="barra">
-                <input class="buscador" type="search" aria-label="Buscar" placeholder="Buscar"
-                       @bind="_busqueda" @bind:event="oninput" />
-                <div class="segmentado" role="group" aria-label="Vista">
-                    <button aria-pressed="@Presionado(_vista == "lista")" @onclick='() => CambiarVista("lista")'>Lista</button>
-                    <button aria-pressed="@Presionado(_vista == "cards")" @onclick='() => CambiarVista("cards")'>Cards</button>
+                <div class="busqueda-flare">
+                    <FlareTextInput Type="search" AriaLabel="Buscar" Placeholder="Buscar" ControlClass="buscador"
+                                    Immediate="true" DebounceInterval="0" @bind-Value="_busqueda" />
+                </div>
+                <div class="vista-flare" role="group" aria-label="Vista">
+                    <FlareButton Variant="@(_vista == "lista" ? ButtonVariant.Filled : ButtonVariant.Text)"
+                                 aria-pressed="@Presionado(_vista == "lista")" OnClick='() => CambiarVista("lista")'>Lista</FlareButton>
+                    <FlareButton Variant="@(_vista == "cards" ? ButtonVariant.Filled : ButtonVariant.Text)"
+                                 aria-pressed="@Presionado(_vista == "cards")" OnClick='() => CambiarVista("cards")'>Cards</FlareButton>
                 </div>
             </div>
 
@@ -374,6 +379,7 @@ else
         _vista = await JS.InvokeAsync<string?>("mislinks.leer", "mislinks.vista") ?? "lista";
         _tema = await JS.InvokeAsync<string?>("mislinks.leer", "mislinks.tema") ?? "sistema";
         _paleta = await JS.InvokeAsync<string?>("mislinks.leer", "mislinks.paleta") ?? "resaltador";
+        await Apariencia.AplicarAsync(_tema, _paleta);
 
         _destino = DotNetObjectReference.Create(this);
         await JS.InvokeVoidAsync("mislinks.alVolver.activar", _destino);
@@ -1010,12 +1016,14 @@ else
     {
         _tema = tema;
         await JS.InvokeVoidAsync("mislinks.tema", tema);
+        await Apariencia.AplicarAsync(_tema, _paleta);
     }
 
     private async Task CambiarPaleta(string paleta)
     {
         _paleta = paleta;
         await JS.InvokeVoidAsync("mislinks.paleta", paleta);
+        await Apariencia.AplicarAsync(_tema, _paleta);
     }
 
     private void LimpiarAvisosCopia()

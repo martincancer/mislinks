@@ -31,6 +31,16 @@ Abrí la dirección que muestra la consola.
 3. En **Actions**, ejecutá *Publicar en GitHub Pages* (o hacé otro push).
 4. La app queda en `https://TU-USUARIO.github.io/TU-REPO/`.
 
+## Interfaz Liquid Glass
+
+MisLinks usa `Flare.Blazor` y `Flare.Theme.LiquidGlass` para los botones
+principales, el selector de vista y el buscador. Las preferencias de tema y
+paleta siguen guardándose en el dispositivo. `Services/AparienciaFlare.cs`
+sincroniza esas preferencias con Flare.
+
+Si agregás una paleta, sumá su color de acento a `AparienciaFlare` y sus colores
+claro y oscuro a `wwwroot/css/app.css`.
+
 ## 4. Instalar
 
 - **iPhone:** abrí la dirección en Safari > Compartir > **Agregar a inicio**.

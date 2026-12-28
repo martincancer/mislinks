@@ -98,7 +98,7 @@
     }
 
     <div class="acciones">
-        <button class="primario" type="submit" disabled="@(_ocupado || !HayAlgo)">@TextoGuardar</button>
+        <FlareButton Variant="ButtonVariant.Filled" Type="ButtonType.Submit" Disabled="@(_ocupado || !HayAlgo)">@TextoGuardar</FlareButton>
         @if (EditaLink)
         {
             <button type="button" disabled="@(_ocupado || _buscando)" @onclick="Reemplazar">Completar datos</button>

@@ -1,4 +1,5 @@
 :root {
+  --radio-boton: 999px;
   --fondo: #edf1f5;
   --superficie: #ffffff;
   --tinta: #16212c;
@@ -75,7 +76,7 @@ button {
   padding: .4rem .85rem;
   background: var(--superficie);
   border: 1px solid var(--borde);
-  border-radius: 8px;
+  border-radius: var(--radio-boton);
   cursor: pointer;
 }
 button:disabled { opacity: .5; cursor: default; }
@@ -87,13 +88,15 @@ button:disabled { opacity: .5; cursor: default; }
 .app { width: 100%; max-width: 62rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
 header { display: flex; align-items: center; gap: .75rem; margin-bottom: 1.25rem; }
 header .agregar { margin-left: auto; }
-.actualizar { display: grid; place-items: center; flex: none; width: 2.75rem; min-height: 2.75rem; padding: 0; margin-left: auto; }
+.actualizar { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; min-height: 2.75rem; padding: 0; margin-left: auto; border-radius: 50%; }
 .actualizar svg { width: 1.35rem; height: 1.35rem; }
 header .actualizar + .agregar { margin-left: 0; }
 .actualizar[aria-busy="true"] { opacity: 1; cursor: progress; }
 .actualizar[aria-busy="true"] svg { animation: girar .8s linear infinite; }
 @keyframes girar { to { transform: rotate(360deg); } }
-svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.menu svg, .abrir-menu svg, .actualizar svg, .nota .sigla svg {
+  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
 
 /* Menú lateral */
 .menu {
@@ -134,14 +137,21 @@ form > button { margin-top: 1rem; }
 .acciones button { white-space: nowrap; }
 
 .barra { display: flex; gap: .6rem; margin-bottom: .75rem; }
-.barra .buscador { flex: 1; min-width: 0; }
+.barra .busqueda-flare { flex: 1; min-width: 0; }
+.busqueda-flare input { width: 100%; min-height: 2.75rem; font-size: 1rem; }
 .barra .segmentado { flex: none; }
-.segmentado { display: flex; padding: 3px; gap: 3px; border: 1px solid var(--borde); border-radius: 10px; }
-.segmentado button { border: 0; background: transparent; min-height: 2.25rem; border-radius: 7px; color: var(--tenue); }
+.segmentado { display: flex; padding: 3px; gap: 3px; border: 1px solid var(--borde); border-radius: var(--radio-boton); }
+.segmentado button { border: 0; background: transparent; min-height: 2.25rem; border-radius: var(--radio-boton); color: var(--tenue); }
 .segmentado button[aria-pressed="true"] { background: var(--tinta); color: var(--fondo); font-weight: 700; }
+.vista-flare {
+  display: flex; align-items: center; gap: 3px; flex: none; padding: 3px;
+  border: 1px solid var(--borde); border-radius: 999px; background: var(--superficie);
+}
+.vista-flare button { min-height: 2.25rem; padding: .35rem .8rem; border-radius: var(--radio-boton); }
+.vista-flare button[aria-pressed="false"] { color: var(--tinta); }
 
 .filtros { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .9rem; }
-.etiqueta { min-height: 2rem; padding: .15rem .7rem; border-radius: 999px; font-size: .9rem; background: transparent; }
+.etiqueta { min-height: 2rem; padding: .15rem .7rem; border-radius: var(--radio-boton); font-size: .9rem; background: transparent; }
 .etiqueta.todas { font-weight: 700; border-style: dashed; }
 .etiqueta.todas[aria-expanded="true"] { background: var(--tinta); border-style: solid; color: var(--fondo); }
 .etiqueta .n { margin-left: .25rem; font-size: .8rem; color: var(--tenue); font-variant-numeric: tabular-nums; }
@@ -195,7 +205,7 @@ textarea {
 .pie { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .marcas { display: flex; flex-wrap: wrap; gap: .3rem; }
 .marca { background: var(--marca); color: var(--sobre-marca); font-size: .8rem; padding: 0 .45rem; border-radius: 3px; }
-.opciones { border: 0; background: transparent; color: var(--tenue); min-width: 2.75rem; font-size: 1.3rem; line-height: 1; margin-left: auto; }
+.opciones { border: 0; background: transparent; color: var(--tenue); width: 2.75rem; height: 2.75rem; min-height: 2.75rem; padding: 0; border-radius: 50%; font-size: 1.3rem; line-height: 1; margin-left: auto; }
 .confirmar { margin-left: auto; }
 .confirmar { display: flex; gap: .35rem; }
 .confirmar button { font-size: .875rem; white-space: nowrap; }
@@ -238,7 +248,7 @@ textarea {
 .paletas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; width: 100%; }
 .paleta { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: .35rem; min-width: 0; padding: .5rem .15rem; border-width: 2px; border-color: transparent; background: transparent; font-size: .85rem; }
 .paleta[aria-pressed="true"] { border-color: var(--acento); font-weight: 700; }
-.muestra { position: relative; display: block; width: 100%; height: 3.5rem; border: 1px solid var(--borde); border-radius: 8px; background: var(--fondo); overflow: hidden; }
+.muestra { position: relative; display: block; width: 100%; height: 3.5rem; border: 1px solid var(--borde); border-radius: var(--radio-boton); background: var(--fondo); overflow: hidden; }
 .muestra i { position: absolute; left: 12%; right: 38%; top: 58%; height: .7rem; border-radius: 3px; background: var(--marca); }
 .muestra b { position: absolute; right: 10%; top: 20%; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--acento); }
 
@@ -251,7 +261,7 @@ textarea {
 .herramientas .soltar { color: var(--tenue); font-size: .875rem; }
 .boton {
   display: inline-flex; align-items: center; justify-content: center; min-height: 2.5rem; padding: .4rem .85rem;
-  background: var(--superficie); border: 1px solid var(--borde); border-radius: 8px; color: inherit; text-decoration: none; cursor: pointer;
+  background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio-boton); color: inherit; text-decoration: none; cursor: pointer;
 }
 form label.boton { position: relative; margin: 0; font-weight: 400; overflow: hidden; }
 .boton input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 6rem; }
@@ -300,7 +310,7 @@ form > button.desplegar { justify-self: start; margin-top: .25rem; }
 .deshacer strong { font-size: .9rem; }
 .deshacer small { font-size: .85rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .deshacer button { flex: none; background: transparent; color: inherit; border-color: currentColor; font-size: .875rem; }
-.deshacer .cerrar { border: 0; min-width: 2.5rem; }
+.deshacer .cerrar { border: 0; width: 2.5rem; height: 2.5rem; min-height: 2.5rem; padding: 0; border-radius: 50%; }
 
 @media (max-width: 34rem) {
   .lista .marcas { display: none; }
@@ -317,6 +327,7 @@ form > button.desplegar { justify-self: start; margin-top: .25rem; }
   .deshacer { position: fixed; left: calc(.75rem + env(safe-area-inset-left)); right: calc(5.5rem + env(safe-area-inset-right)); bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
   .barra { gap: .4rem; }
   .barra .segmentado button { padding-inline: .6rem; font-size: .875rem; }
+  .vista-flare button { padding-inline: .6rem; font-size: .875rem; }
   .filtros { flex-wrap: nowrap; overflow-x: auto; padding: 4px; margin-inline: -4px; }
   .etiqueta { flex: none; }
 }
@@ -324,7 +335,7 @@ form > button.desplegar { justify-self: start; margin-top: .25rem; }
 /* En pantallas angostas el menú queda oculto y se abre con el botón. */
 @media (max-width: 52rem) {
   .disposicion { display: block; }
-  .abrir-menu { display: grid; place-items: center; width: 2.75rem; min-height: 2.75rem; padding: 0; flex: none; }
+  .abrir-menu { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; min-height: 2.75rem; padding: 0; flex: none; border-radius: 50%; }
   .abrir-menu svg { width: 1.4rem; height: 1.4rem; }
   .menu {
     position: fixed; z-index: 21; inset: 0 auto 0 0; height: auto; width: min(18rem, 85vw);
@@ -333,7 +344,7 @@ form > button.desplegar { justify-self: start; margin-top: .25rem; }
     transition: transform .2s ease, visibility 0s linear .2s;
   }
   .menu.abierto { transform: none; visibility: visible; transition: transform .2s ease; box-shadow: 0 0 2rem rgb(0 0 0 / .35); }
-  .cerrar-menu { display: block; border: 0; background: transparent; min-width: 2.75rem; }
+  .cerrar-menu { display: block; border: 0; background: transparent; width: 2.75rem; height: 2.75rem; min-height: 2.75rem; padding: 0; border-radius: 50%; }
   .velo.abierto { display: block; position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); }
 }
 @media (prefers-reduced-motion: reduce) {
