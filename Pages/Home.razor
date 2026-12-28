@@ -51,7 +51,10 @@ else
         @if (VeAjustes)
         {
             <Ajustes Tema="@_tema" Paleta="@_paleta" AlCambiarTema="CambiarTema" AlCambiarPaleta="CambiarPaleta"
-                     PuedeExportar="Activos.Any()" AlExportarCsv="ExportarCsv" AlExportarJson="ExportarJson" AlSalir="Salir" />
+                     PuedeExportar="Activos.Any()" AlExportarCsv="ExportarCsv" AlExportarJson="ExportarJson" AlSalir="Salir"
+                     Ocupada="_copiaOcupada" Copia="_copiaPreparada" MensajeCopia="@_copiaMensaje" ErrorCopia="@_copiaError"
+                     AlCrearCopia="CrearCopia" AlRevisarCopia="RevisarCopia" AlRestaurarCopia="RestaurarCopia"
+                     AlCancelarCopia="CancelarCopia" AlCambiarArchivo="CambiarArchivoCopia" />
         }
         else
         {
@@ -180,15 +183,15 @@ else
                     @foreach (var l in visibles)
                     {
                         <li @key="l.Id" style="--tono: @l.Tono" class="@Clase(l)">
-                            @if (_editando == l.Id)
+                            @if (_editando == l.Id && _edicion is { } edicion)
                             {
-                                <FormularioLink Editando="l" AlGuardar="n => Editar(l, n)" AlGuardarNota="n => EditarNota(l, n)"
+                                <FormularioLink Editando="edicion" AlGuardar="n => Editar(edicion, n)" AlGuardarNota="n => EditarNota(edicion, n)"
                                                 AlCancelar="CancelarEdicion" />
                             }
                             else if (_abierta == l.Id)
                             {
                                 <VistaNota Nota="l" AlEditar="() => AbrirEdicion(l)" AlBorrar="() => Tirar(l)"
-                                           AlRestaurar="() => Restaurar(l.Id)" AlCerrar="() => _abierta = null" AlVencer="Limpiar" />
+                                           AlRestaurar="() => Restaurar(l)" AlCerrar="() => _abierta = null" AlVencer="Limpiar" />
                             }
                             else
                             {
@@ -224,7 +227,7 @@ else
                                             }
                                             else
                                             {
-                                                <button @onclick="() => Restaurar(l.Id)">Restaurar</button>
+                                                <button @onclick="() => Restaurar(l)">Restaurar</button>
                                                 <button class="peligro" @onclick="() => _porBorrar = l.Id">Eliminar</button>
                                             }
                                             <button aria-label="Cerrar opciones" @onclick="() => _opciones = null">✕</button>
@@ -247,7 +250,7 @@ else
         {
             <div class="deshacer" role="status">
                 <span><strong>Fue a la papelera</strong><small>@tirado.Titulo</small></span>
-                <button @onclick="() => Restaurar(tirado.Id)">Deshacer</button>
+                <button @onclick="() => Restaurar(tirado)">Deshacer</button>
                 <button class="cerrar" aria-label="Cerrar aviso" @onclick="() => _deshacer = null">✕</button>
             </div>
         }
@@ -279,6 +282,7 @@ else
     private bool _confirmarAuto;
     private bool _confirmarVaciar;
     private Link? _deshacer;       // el último que se mandó a la papelera
+    private Link? _edicion;        // versión que se abrió en el formulario
     private long? _abierta;        // nota que se está leyendo
     private readonly Dictionary<string, string> _minis = [];   // direcciones temporales
     private DateTimeOffset _firmadas;
@@ -287,6 +291,10 @@ else
     private const int MaxEtiquetas = 8;   // las más usadas que quedan a la vista
     private bool _panelEtiquetas;
     private string _buscaEtiqueta = "";
+    private bool _copiaOcupada;
+    private ResultadoCopia? _copiaPreparada;
+    private string? _copiaMensaje;
+    private string? _copiaError;
 
     private bool _cargada;         // la lista se leyó al menos una vez
     private bool _actualizando;    // se está buscando lo nuevo sin tapar la lista
@@ -524,6 +532,7 @@ else
     private async Task CancelarEdicion()
     {
         _editando = null;
+        _edicion = null;
         if (!_retenido) return;
         _retenido = false;
         await Actualizar(pedida: false);
@@ -538,6 +547,8 @@ else
 
     private async Task Elegir(string? categoria)
     {
+        if (_copiaOcupada) return;
+        if (VeAjustes && categoria != Menu.ClaveAjustes) await CancelarCopia();
         _categoria = categoria;
         _menuAbierto = false;
         _etiqueta = null;
@@ -654,6 +665,7 @@ else
 
     private void AbrirEdicion(Link l)
     {
+        _edicion = l;
         _editando = l.Id;
         _abierta = null;
         _agregando = false;
@@ -719,11 +731,20 @@ else
                 if (nueva.Length > 0) miniatura = nueva;
             }
 
-            var cambiado = await Datos.ActualizarAsync(l.Id, new
+            Link cambiado;
+            try
             {
-                url = n.Url, titulo = n.Titulo, descripcion = n.Descripcion,
-                etiquetas = n.Etiquetas, miniatura, revisado = n.Revisado, categoria = n.Categoria
-            });
+                cambiado = await Datos.ActualizarAsync(l, new
+                {
+                    url = n.Url, titulo = n.Titulo, descripcion = n.Descripcion,
+                    etiquetas = n.Etiquetas, miniatura, revisado = n.Revisado, categoria = n.Categoria
+                });
+            }
+            catch (ConflictoVersionException)
+            {
+                if (miniatura != anterior) await Datos.BorrarMiniaturaAsync(miniatura);
+                throw;
+            }
             Reemplazar(cambiado);
             if (anterior != cambiado.Miniatura) await Datos.BorrarMiniaturaAsync(anterior);
             _editando = null;
@@ -795,14 +816,23 @@ else
                 l = actual;
 
                 var sinTitulo = l.SinTitulo;
-                var cambiado = await Datos.ActualizarAsync(l.Id, new
+                Link cambiado;
+                try
                 {
-                    titulo = sinTitulo && !string.IsNullOrEmpty(datos?.Titulo) ? datos.Titulo : l.Titulo,
-                    descripcion = l.Descripcion.Length == 0 ? datos?.Descripcion ?? "" : l.Descripcion,
-                    etiquetas = sinTitulo && l.Etiquetas.Length == 0 ? datos?.Etiquetas ?? [] : l.Etiquetas,
-                    miniatura,
-                    revisado = true
-                });
+                    cambiado = await Datos.ActualizarAsync(l, new
+                    {
+                        titulo = sinTitulo && !string.IsNullOrEmpty(datos?.Titulo) ? datos.Titulo : l.Titulo,
+                        descripcion = l.Descripcion.Length == 0 ? datos?.Descripcion ?? "" : l.Descripcion,
+                        etiquetas = sinTitulo && l.Etiquetas.Length == 0 ? datos?.Etiquetas ?? [] : l.Etiquetas,
+                        miniatura,
+                        revisado = true
+                    });
+                }
+                catch (ConflictoVersionException)
+                {
+                    if (miniatura != l.Miniatura) await Datos.BorrarMiniaturaAsync(miniatura);
+                    continue;
+                }
                 if (tanda == _tanda) Reemplazar(cambiado);
                 StateHasChanged();
             }
@@ -823,7 +853,7 @@ else
         _error = null;
         try
         {
-            var tirado = await Datos.MoverAPapeleraAsync(l.Id);
+            var tirado = await Datos.MoverAPapeleraAsync(l);
             Reemplazar(tirado);
             _deshacer = tirado;
             RevisarEtiqueta();
@@ -832,7 +862,7 @@ else
         catch (AppException e) { _error = e.Message; }
     }
 
-    private async Task Restaurar(long id)
+    private async Task Restaurar(Link anterior)
     {
         _opciones = null;
         _porBorrar = null;
@@ -841,7 +871,7 @@ else
         _error = null;
         try
         {
-            var vuelto = await Datos.RestaurarAsync(id);
+            var vuelto = await Datos.RestaurarAsync(anterior);
             Reemplazar(vuelto);
             RevisarEtiqueta();
             if (!vuelto.Revisado) _ = CompletarPendientes(_tanda);
@@ -986,6 +1016,76 @@ else
     {
         _paleta = paleta;
         await JS.InvokeVoidAsync("mislinks.paleta", paleta);
+    }
+
+    private void LimpiarAvisosCopia()
+    {
+        _copiaMensaje = null;
+        _copiaError = null;
+    }
+
+    private async Task CrearCopia()
+    {
+        if (_copiaOcupada) return;
+        _copiaOcupada = true;
+        LimpiarAvisosCopia();
+        try
+        {
+            var resultado = await Datos.ExportarCopiaAsync();
+            if (resultado.Error is not null) _copiaError = resultado.Error;
+            else _copiaMensaje = $"Copia preparada con {resultado.Registros} registros.";
+        }
+        catch (SesionVencidaException) { Limpiar(); }
+        catch (AppException e) { _copiaError = e.Message; }
+        finally { _copiaOcupada = false; }
+    }
+
+    private async Task CambiarArchivoCopia()
+    {
+        _copiaPreparada = null;
+        LimpiarAvisosCopia();
+        await Datos.DescartarCopiaAsync();
+    }
+
+    private async Task RevisarCopia()
+    {
+        if (_copiaOcupada) return;
+        _copiaOcupada = true;
+        _copiaPreparada = null;
+        LimpiarAvisosCopia();
+        try
+        {
+            var resultado = await Datos.PrepararCopiaAsync();
+            if (resultado.Error is not null) _copiaError = resultado.Error;
+            else _copiaPreparada = resultado;
+        }
+        catch (AppException e) { _copiaError = e.Message; }
+        finally { _copiaOcupada = false; }
+    }
+
+    private async Task RestaurarCopia()
+    {
+        if (_copiaOcupada || _copiaPreparada is null) return;
+        _copiaOcupada = true;
+        LimpiarAvisosCopia();
+        try
+        {
+            var resultado = await Datos.RestaurarCopiaAsync(_copiaPreparada);
+            _copiaPreparada = null;
+            await Cargar(); // Vuelve a leer incluso si la restauración quedó parcial.
+            if (resultado.Error is not null) _copiaError = resultado.Error;
+            else _copiaMensaje = $"Se restauraron {resultado.Guardados} registros.";
+        }
+        catch (SesionVencidaException) { Limpiar(); }
+        catch (AppException e) { _copiaError = e.Message; }
+        finally { _copiaOcupada = false; }
+    }
+
+    private async Task CancelarCopia()
+    {
+        _copiaPreparada = null;
+        LimpiarAvisosCopia();
+        await Datos.CancelarCopiaAsync();
     }
 
     private async Task ExportarJson()

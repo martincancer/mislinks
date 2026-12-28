@@ -25,6 +25,36 @@
 
     <section aria-labelledby="a-copia">
         <h2 id="a-copia">Copia de seguridad</h2>
+        <p>La copia ZIP incluye links, notas, etiquetas, miniaturas, adjuntos y papelera.</p>
+        <div class="fila">
+            <button class="primario" disabled="@Ocupada" @onclick="AlCrearCopia">Descargar copia ZIP</button>
+        </div>
+        <label for="archivo-copia">Restaurar desde una copia ZIP</label>
+        <input id="archivo-copia" type="file" accept=".zip,application/zip" disabled="@Ocupada" @onchange="AlCambiarArchivo" />
+        @if (Copia is null)
+        {
+            <button disabled="@Ocupada" @onclick="AlRevisarCopia">Revisar copia</button>
+        }
+        else
+        {
+            <p>La copia contiene @Copia.Registros registros, @Copia.Adjuntos adjuntos y @Copia.Papelera elementos en la papelera.</p>
+            <p>Se agregarán a los datos actuales. Si ya existen, pueden quedar duplicados.</p>
+            @if (Copia.Vencidos > 0)
+            {
+                <p>Incluye elementos de papelera con más de 30 días. Desactivá su borrado automático antes de restaurar.</p>
+            }
+            <div class="fila">
+                <button class="primario" disabled="@Ocupada" @onclick="AlRestaurarCopia">Confirmar restauración</button>
+                <button disabled="@Ocupada" @onclick="AlCancelarCopia">Cancelar</button>
+            </div>
+        }
+        @if (Ocupada) { <p role="status">Procesando la copia…</p> }
+        @if (MensajeCopia is not null) { <p role="status">@MensajeCopia</p> }
+        @if (ErrorCopia is not null) { <p class="aviso" role="alert">@ErrorCopia</p> }
+    </section>
+
+    <section aria-labelledby="a-exportar">
+        <h2 id="a-exportar">Exportar listado</h2>
         <div class="fila">
             <button disabled="@(!PuedeExportar)" @onclick="AlExportarCsv">Exportar CSV</button>
             <button disabled="@(!PuedeExportar)" @onclick="AlExportarJson">Exportar JSON</button>
@@ -34,7 +64,7 @@
 
     <section aria-labelledby="a-cuenta">
         <h2 id="a-cuenta">Cuenta</h2>
-        <button @onclick="AlSalir">Cerrar sesión</button>
+        <button disabled="@Ocupada" @onclick="AlSalir">Cerrar sesión</button>
     </section>
 </div>
 
@@ -55,5 +85,14 @@
     [Parameter] public bool PuedeExportar { get; set; }
     [Parameter] public EventCallback AlExportarCsv { get; set; }
     [Parameter] public EventCallback AlExportarJson { get; set; }
+    [Parameter] public bool Ocupada { get; set; }
+    [Parameter] public ResultadoCopia? Copia { get; set; }
+    [Parameter] public string? MensajeCopia { get; set; }
+    [Parameter] public string? ErrorCopia { get; set; }
+    [Parameter] public EventCallback AlCrearCopia { get; set; }
+    [Parameter] public EventCallback AlRevisarCopia { get; set; }
+    [Parameter] public EventCallback AlRestaurarCopia { get; set; }
+    [Parameter] public EventCallback AlCancelarCopia { get; set; }
+    [Parameter] public EventCallback AlCambiarArchivo { get; set; }
     [Parameter] public EventCallback AlSalir { get; set; }
 }

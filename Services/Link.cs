@@ -53,6 +53,7 @@ public sealed record NuevaNota(
 public sealed class Link
 {
     [JsonPropertyName("id")] public long Id { get; set; }
+    [JsonPropertyName("version")] public long Version { get; set; }
     [JsonPropertyName("url")] public string Url { get; set; } = "";
     [JsonPropertyName("titulo")] public string Titulo { get; set; } = "";
     [JsonPropertyName("descripcion")] public string Descripcion { get; set; } = "";

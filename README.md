@@ -6,7 +6,8 @@ Guardá links y miralos desde Windows y iPhone. Blazor WebAssembly (PWA) + Supab
 
 1. Creá un proyecto en <https://supabase.com> (plan Free).
 2. En **SQL Editor**, ejecutá completos, en este orden: `supabase/esquema.sql`,
-   `supabase/miniaturas.sql`, `supabase/papelera.sql` y `supabase/notas.sql`.
+   `supabase/miniaturas.sql`, `supabase/papelera.sql`, `supabase/notas.sql` y
+   `supabase/versiones.sql`.
 3. En **Authentication > Users > Add user**, creá tu usuario (marcá *Auto Confirm User*).
 4. En la configuración de **Authentication**, desactivá **Allow new users to sign up**.
 5. Copiá la **Project URL** y la clave **publishable** (o la `anon`) a `wwwroot/appsettings.json`.
@@ -67,6 +68,32 @@ para mandar el título de la página, sumá un campo `p_titulo`.
 2. En Supabase: **Edge Functions > Deploy a new function > Via Editor**, nombre `datos-link`,
    pegá `supabase/functions/datos-link/index.ts` y desplegá.
 
+Al actualizar `datos-link`, volvé a desplegar la función para aplicar los cambios.
+Para publicaciones públicas de X, la función intenta obtener autor y texto mediante
+oEmbed. Si falla, intenta leer la página de la forma habitual. oEmbed no proporciona
+una miniatura en esta integración.
+La función comprueba los registros DNS IPv4 e IPv6 de cada destino y redirección.
+Para leer páginas e imágenes, conecta directamente a una IP pública validada.
+En HTTPS conserva el nombre original para SNI y la verificación del certificado.
+Cada redirección vuelve a pasar por la validación DNS. Las consultas a los servicios
+oEmbed de X y YouTube usan sus propios dominios fijos.
+
+## Sincronización entre equipos
+
+En una instalación existente, ejecutá `supabase/versiones.sql` completo en SQL Editor
+antes de publicar la nueva app. El disparador incrementa la versión en cada cambio.
+La app compara la versión al guardar y avisa si otro equipo modificó el elemento.
+Si hay un conflicto de edición, el formulario conserva el texto para que puedas
+copiarlo antes de cancelar y actualizar la lista. Actualizá también la app del iPhone
+y Windows para que ambos usen esta comprobación.
+
+## Pruebas locales
+
+Con Node 22.13 o posterior, ejecutá `node tests/datos-link.cjs` para comprobar la
+validación de destinos y redirecciones con DNS y HTTP simulados. Para verificar los tipos
+de la función con Deno, ejecutá `deno check supabase/functions/datos-link/index.ts`.
+La compilación del frontend se comprueba con `dotnet build -c Release`.
+
 ## Miniaturas y edición
 
 1. Ejecutá `supabase/miniaturas.sql` en SQL Editor.
@@ -98,6 +125,25 @@ En **Agregar**, si el cuadro tiene solo una dirección se guarda un link; con cu
 Los adjuntos van a un almacenamiento privado (hasta 50 MB por archivo, 20 por nota). Las fotos se achican
 a 2048 px antes de subirlas, salvo que marques **Guardar original**.
 **Exportar** incluye el texto de las notas pero no los archivos.
+
+## Copia de seguridad completa
+
+En **Ajustes → Copia de seguridad**, descargá el ZIP. Incluye los links, notas,
+etiquetas, miniaturas, adjuntos y elementos de la papelera. La copia contiene datos
+privados y queda sin cifrar en el archivo descargado. Guardala en un lugar seguro.
+
+Para restaurar, elegí el ZIP, pulsá **Revisar copia** y confirmá. La restauración
+agrega registros nuevos y puede generar duplicados si ya existen. Conserva las fechas
+y el estado de la papelera. Si hay elementos vencidos, desactivá primero el borrado
+automático. Revisá el listado antes de repetir una restauración interrumpida.
+
+El formato ZIP se guarda sin compresión, con un límite de 4 GB por copia y 50 MB por
+archivo. Mantené abierta la app durante la operación. Las cuentas, contraseñas y
+preferencias de Supabase quedan fuera de la copia. Las exportaciones CSV y JSON
+siguen disponibles como listados.
+
+Para ejecutar las pruebas locales de copias con Node 22 o posterior, usá
+`node tests/copias.cjs`.
 
 ## Ajustes e ícono
 

@@ -17,8 +17,12 @@ public class AppException(string mensaje, HttpStatusCode? estado = null) : Excep
 /// <summary>La sesión venció o no existe: hay que volver a ingresar.</summary>
 public sealed class SesionVencidaException() : AppException("La sesión venció. Ingresá de nuevo.");
 
+public sealed class ConflictoVersionException() : AppException(
+    "Este elemento cambió en otro equipo. Copiá lo que escribiste si lo necesitás, cancelá y actualizá la lista antes de editarlo de nuevo.",
+    HttpStatusCode.Conflict);
+
 /// <summary>Login y datos contra la API HTTP de Supabase.</summary>
-public sealed class SupabaseService(HttpClient http, IConfiguration config, IJSRuntime js)
+public sealed partial class SupabaseService(HttpClient http, IConfiguration config, IJSRuntime js)
 {
     private const string ClaveSesion = "mislinks.sesion";
     private const int Pagina = 1000;
@@ -73,7 +77,7 @@ public sealed class SupabaseService(HttpClient http, IConfiguration config, IJSR
         var todos = new List<Link>();
         while (true)
         {
-            var ruta = $"/rest/v1/links?select=id,url,titulo,descripcion,etiquetas,miniatura,revisado,creado,categoria,borrado,tipo,contenido,adjuntos&order=creado.desc,id.desc&limit={Pagina}&offset={todos.Count}";
+            var ruta = $"/rest/v1/links?select=id,version,url,titulo,descripcion,etiquetas,miniatura,revisado,creado,categoria,borrado,tipo,contenido,adjuntos&order=creado.desc,id.desc&limit={Pagina}&offset={todos.Count}";
             using var r = await AutenticadoAsync(() => Pedido(HttpMethod.Get, ruta));
             var parte = await r.Content.ReadFromJsonAsync<List<Link>>() ?? [];
             todos.AddRange(parte);
@@ -106,16 +110,17 @@ public sealed class SupabaseService(HttpClient http, IConfiguration config, IJSR
     }
 
     /// <summary>Cambia solo los campos incluidos en <paramref name="cambios"/>.</summary>
-    public async Task<Link> ActualizarAsync(long id, object cambios)
+    public async Task<Link> ActualizarAsync(Link anterior, object cambios)
     {
+        if (anterior.Version <= 0) throw new AppException("Falta la versión del elemento. Revisá la configuración de Supabase.");
         using var r = await AutenticadoAsync(() =>
         {
-            var p = Pedido(HttpMethod.Patch, $"/rest/v1/links?id=eq.{id}", cambios);
+            var p = Pedido(HttpMethod.Patch, $"/rest/v1/links?id=eq.{anterior.Id}&version=eq.{anterior.Version}", cambios);
             p.Headers.Add("Prefer", "return=representation");
             return p;
         });
         var filas = await r.Content.ReadFromJsonAsync<List<Link>>();
-        return filas is [var fila, ..] ? fila : throw new AppException("Ese link ya no existe. Recargá la app.");
+        return filas is [var fila, ..] ? fila : throw new ConflictoVersionException();
     }
 
     public string UrlMiniatura(string ruta) => $"{_url}/storage/v1/object/public/miniaturas/{ruta}";
@@ -175,9 +180,9 @@ public sealed class SupabaseService(HttpClient http, IConfiguration config, IJSR
     }
 
     // "now" lo interpreta la base: la fecha sale del reloj del servidor.
-    public Task<Link> MoverAPapeleraAsync(long id) => ActualizarAsync(id, new { borrado = "now" });
+    public Task<Link> MoverAPapeleraAsync(Link anterior) => ActualizarAsync(anterior, new { borrado = "now" });
 
-    public Task<Link> RestaurarAsync(long id) => ActualizarAsync(id, new { borrado = (string?)null });
+    public Task<Link> RestaurarAsync(Link anterior) => ActualizarAsync(anterior, new { borrado = (string?)null });
 
     /// <summary>
     /// Elimina para siempre, solo lo que siga en la papelera. Devuelve lo que se eliminó.
@@ -267,7 +272,7 @@ public sealed class SupabaseService(HttpClient http, IConfiguration config, IJSR
         Link cambiada;
         try
         {
-            cambiada = await ActualizarAsync(anterior.Id, new
+            cambiada = await ActualizarAsync(anterior, new
             {
                 titulo = nota.Titulo, descripcion = nota.Descripcion, etiquetas = nota.Etiquetas,
                 contenido = nota.Contenido, adjuntos = nota.Conservados.Concat(subidos)

@@ -6,10 +6,10 @@
 
     <form @onsubmit="Ingresar">
         <label for="email">Correo</label>
-        <input id="email" type="email" autocomplete="username" required @bind="_email" />
+        <input id="email" type="email" autocomplete="username" required @bind="_email" @bind:event="oninput" />
 
         <label for="clave">Contraseña</label>
-        <input id="clave" type="password" autocomplete="current-password" required @bind="_clave" />
+        <input id="clave" type="password" autocomplete="current-password" required @bind="_clave" @bind:event="oninput" />
 
         @if (_error is not null)
         {
